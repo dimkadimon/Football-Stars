@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Football Stats — player statistics by position and era</title>
-<meta name="description" content="Rank football players by matches, goals, assists, hat-tricks, tackles, trophies, penalties and more. Filter by position, decade and country, open a player card with the career timeline and the trophy cabinet, and compare any two players.">
+<meta name="description" content="Filter 332 football players by position and the decade they played in, sort them by matches, goals, assists, hat-tricks, tackles, trophies and more, and compare any two side by side.">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c6f432'/%3E%3Cpath d='M16 8l6.5 4.7-2.5 7.6h-8L9.5 12.7z' fill='%2306110c'/%3E%3C/svg%3E">
 <style>
@@ -44,14 +44,10 @@ body {
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wrap { width: min(1280px, 100% - 32px); margin: 0 auto; }
 main { flex: 1 0 auto; }
-.flag { display: inline-block; height: var(--f, 14px); vertical-align: -2px; border-radius: 2px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
-.flag svg { display: block; width: 100%; height: 100%; }
-.avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #0b1a10; background: var(--c, var(--muted)); }
-.avatar.lg { width: 64px; height: 64px; font-size: 22px; }
-.pos { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; color: #0b1a10; background: var(--c, var(--muted)); letter-spacing: .4px; }
 
 /* ---------- header ---------- */
 .top {
@@ -78,6 +74,7 @@ main { flex: 1 0 auto; }
 .btn:hover { border-color: var(--accent2); }
 .btn.primary { background: var(--accent); color: #0b1a10; border-color: transparent; }
 .btn.ghost { background: transparent; }
+.btn.sm { padding: 5px 10px; font-size: 13px; }
 .btn svg { width: 16px; height: 16px; }
 
 /* ---------- hero ---------- */
@@ -97,9 +94,10 @@ main { flex: 1 0 auto; }
 .filters .row + .row { margin-top: 10px; }
 .search { position: relative; flex: 1 1 230px; min-width: 190px; }
 .search input { width: 100%; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; padding: 9px 34px 9px 34px; font-size: 14px; }
-.search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
-.search button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--muted); font-size: 18px; padding: 2px 6px; display: none; }
-.search.has button { display: block; }
+.search > svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.search #qclear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--muted); font-size: 18px; padding: 2px 6px; display: none; }
+.search.has #qclear { display: block; }
+.search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line2); border-radius: 11px; padding: 3px; flex-wrap: wrap; }
 .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 650; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
 .seg button:hover { color: var(--text); }
@@ -113,20 +111,12 @@ main { flex: 1 0 auto; }
 .chip.on { background: rgba(198, 244, 50, .16); border-color: var(--accent); color: var(--accent); }
 .sortbox { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
 .sortbox label { color: var(--muted); font-size: 12.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .6px; }
-select { background: var(--card); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 9px; font-size: 13.5px; font-weight: 650; max-width: 100%; }
-.sortbox select { max-width: 210px; }
+.sortbox select { background: var(--card); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 9px; font-size: 13.5px; font-weight: 650; max-width: 210px; }
 .count { color: var(--muted); font-size: 13px; }
 .count b { color: var(--text); }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 650; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
-.linkish.name { text-align: inherit; }
-.suggest {
-  position: absolute; z-index: 25; left: 0; right: 0; top: calc(100% + 6px); background: var(--bg2); border: 1px solid var(--line2);
-  border-radius: 12px; box-shadow: var(--shadow); padding: 5px; max-height: 330px; overflow: auto;
-}
-.suggest[hidden] { display: none; }
-.suggest button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 9px; padding: 7px 9px; font-size: 14px; }
-.suggest button:hover, .suggest button.active { background: rgba(198, 244, 50, .14); }
-.suggest small { color: var(--muted); }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+.check input { accent-color: var(--accent); width: 15px; height: 15px; }
 
 /* ---------- podium + chart ---------- */
 .section { padding: 18px 0 8px; }
@@ -143,10 +133,9 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .pod .medal.m2 { background: linear-gradient(180deg, #eef2f4, #aab6bd); }
 .pod .medal.m3 { background: linear-gradient(180deg, #f0b98a, #c47a3d); }
 .pod .who { min-width: 0; flex: 1; }
-.pod .nm { display: block; font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pod .sub { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pod > span:last-child { flex: none; text-align: right; }
-.pod .val { display: block; font-size: 30px; font-weight: 850; letter-spacing: -1px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.pod .nm { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pod .sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pod .val { font-size: 30px; font-weight: 850; letter-spacing: -1px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .pod .unit { font-size: 12px; color: var(--muted); font-weight: 650; display: block; text-align: right; }
 .pod.first { border-color: rgba(255, 209, 102, .55); }
 .pod.first .val { color: var(--gold); }
@@ -158,20 +147,55 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .bar-row .track { height: 12px; background: rgba(255, 255, 255, .06); border-radius: 999px; overflow: hidden; }
 .bar-row .track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
 .bar-row .v { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; min-width: 46px; text-align: right; }
-.empty { padding: 34px 16px; text-align: center; color: var(--muted); }
 
-/* ---------- player card ---------- */
+/* ---------- table ---------- */
+.tablecard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 14px 0 30px; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th {
+  position: sticky; top: 0; z-index: 2; background: #10261c; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px;
+  font-weight: 750; padding: 0; white-space: nowrap; border-bottom: 1px solid var(--line2); text-align: right;
+}
+thead th { vertical-align: bottom; }
+thead th button { background: none; border: 0; padding: 10px 9px; width: 100%; max-width: 96px; margin-left: auto; text-align: right; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; display: flex; gap: 5px; justify-content: flex-end; align-items: flex-end; line-height: 1.2; white-space: normal; }
+thead th button:hover { color: var(--text); }
+thead th.sorted { color: var(--accent); }
+thead th.sorted button::after { content: '↓'; font-size: 12px; }
+thead th.sorted.asc button::after { content: '↑'; }
+thead th:first-child button, thead th:nth-child(2) button { justify-content: flex-start; text-align: left; max-width: none; margin-left: 0; }
+thead th:first-child { width: 46px; }
+tbody tr { border-bottom: 1px solid var(--line); cursor: pointer; }
+tbody tr:hover { background: rgba(255, 255, 255, .045); }
+tbody td { padding: 9px 9px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.rk { color: var(--muted); font-size: 12.5px; width: 46px; }
+td.pl { text-align: left; min-width: 210px; }
+td.pl .row1 { display: flex; align-items: center; gap: 9px; }
+td.pl .nm { font-weight: 700; }
+td.pl .sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; color: #0b1a10; background: var(--c, var(--muted)); }
+.avatar.lg { width: 64px; height: 64px; font-size: 22px; }
+.pos { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; color: #0b1a10; background: var(--c, var(--muted)); letter-spacing: .4px; }
+.cc { display: inline-block; font-size: 10.5px; font-weight: 750; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line2); color: var(--muted); letter-spacing: .5px; }
+td.sorted { background: rgba(198, 244, 50, .07); font-weight: 750; }
+td .dash { color: var(--muted); }
+.mini { display: block; height: 3px; border-radius: 2px; background: rgba(198, 244, 50, .5); margin-top: 3px; margin-left: auto; }
+.empty { padding: 34px 16px; text-align: center; color: var(--muted); }
+.cols { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.cols summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 650; }
+.cols .grid { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- modal ---------- */
 .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(2, 8, 5, .72); backdrop-filter: blur(4px); }
 .modal[hidden] { display: none; }
 .sheet { width: min(880px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--bg2); border: 1px solid var(--line2); border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
 .sheet .head { display: flex; gap: 16px; align-items: center; padding: 20px 22px 16px; background: linear-gradient(180deg, rgba(198, 244, 50, .10), transparent); border-bottom: 1px solid var(--line); }
 .sheet .head h2 { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 850; letter-spacing: -.4px; }
 .sheet .head .meta { color: var(--muted); font-size: 13.5px; margin-top: 5px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.sheet .head .meta .who { color: var(--text); font-weight: 650; }
 .sheet .x { margin-left: auto; align-self: flex-start; background: var(--card2); border: 1px solid var(--line2); border-radius: 10px; width: 36px; height: 36px; font-size: 18px; }
 .sheet .body { padding: 16px 22px 22px; }
 .sheet h3 { margin: 20px 0 9px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 750; }
 .sheet h3 .h3sub { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.sheet .head .meta .who { color: var(--text); font-weight: 650; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .tile .k { color: var(--muted); font-size: 11.5px; font-weight: 650; }
@@ -185,6 +209,8 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .posbar i { display: block; height: 100%; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
 .legend span b { color: var(--text); }
+.flag { display: inline-block; height: var(--f, 14px); vertical-align: -2px; border-radius: 2px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+.flag svg { display: block; width: 100%; height: 100%; }
 .spells { position: relative; margin-top: 2px; }
 .spell { position: absolute; height: 22px; border-radius: 6px; background: var(--card2); border: 1px solid var(--line2); overflow: hidden; display: flex; align-items: center; padding: 0 7px; font-size: 11.5px; font-weight: 650; white-space: nowrap; min-width: 4px; }
 .spell span { overflow: hidden; text-overflow: ellipsis; }
@@ -215,6 +241,7 @@ button.trophy:hover { border-color: var(--accent2); }
 .tyears[hidden] { display: none; }
 .tyears span { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .tyears small { color: var(--muted); font-size: 11px; }
+.src { display: flex; gap: 8px; flex-wrap: wrap; }
 .sheet .foot { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 22px 14px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--bg2); z-index: 2; }
 
 /* ---------- compare ---------- */
@@ -241,39 +268,21 @@ button.trophy:hover { border-color: var(--accent2); }
 .verdict { text-align: center; margin: 14px 0 4px; font-size: 15px; color: var(--muted); }
 .verdict b { color: var(--text); font-size: 20px; }
 .radar { display: block; margin: 6px auto 2px; max-width: 470px; width: 100%; }
-.radar text { fill: var(--muted); font-size: 12px; font-weight: 650; }
-.radar .radar-key text { fill: var(--text); font-size: 13px; font-weight: 750; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
 
-/* ---------- quiz ---------- */
-.quiz-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 12px; }
-.clues { margin: 0 0 14px; padding-left: 22px; font-size: 16px; }
-.clues li { margin: 7px 0; color: #d3e2d8; }
-.clues li::marker { color: var(--accent); font-weight: 800; }
-.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.answer { justify-content: flex-start; padding: 12px 14px; font-size: 15px; white-space: normal; text-align: left; }
-.answer kbd { background: rgba(255, 255, 255, .08); border: 1px solid var(--line2); border-radius: 6px; padding: 0 7px; font-size: 12px; }
-.answer.wrong { border-color: rgba(255, 107, 107, .6); color: #ff9c9c; text-decoration: line-through; }
-.answer.right { border-color: var(--accent); background: rgba(198, 244, 50, .16); color: var(--accent); }
-.answer:disabled { cursor: default; }
-.quiz-result { margin-top: 14px; min-height: 44px; font-size: 15px; color: #d3e2d8; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.quiz-result .ok { color: var(--accent); font-weight: 800; }
-.quiz-result .bad { color: #ff9c9c; font-weight: 800; }
-.quiz-result kbd { background: rgba(0, 0, 0, .25); border: 1px solid rgba(0, 0, 0, .25); border-radius: 6px; padding: 0 6px; font-size: 12px; }
-
-/* ---------- how it works ---------- */
+/* ---------- about ---------- */
 .about { padding: 26px 0 50px; max-width: 900px; }
 .about h1 { font-size: clamp(26px, 4vw, 38px); margin: 0 0 6px; letter-spacing: -.6px; }
 .about h2 { margin: 30px 0 8px; font-size: 20px; }
 .about h3 { margin: 18px 0 6px; font-size: 15px; }
 .about p, .about li { color: #d3e2d8; }
 .about ul { padding-left: 20px; }
-.about li { margin: 6px 0; }
+.about li { margin: 4px 0; }
 .about code, .about kbd { background: var(--card2); border: 1px solid var(--line2); border-radius: 6px; padding: 1px 6px; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .about pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow: auto; font-size: 13px; }
 .about pre code { background: none; border: 0; padding: 0; }
-.about table { margin: 10px 0; font-size: 14px; width: 100%; border-collapse: collapse; }
-.about th, .about td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.about table { margin: 10px 0; font-size: 14px; }
+.about th, .about td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: normal; }
 .about th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 .about .srcs { display: grid; gap: 10px; }
 .about .srcs .card h3 { margin: 0 0 4px; font-size: 16px; }
@@ -297,6 +306,10 @@ button.trophy:hover { border-color: var(--accent2); }
   .top .wrap { gap: 8px; }
   .tabs { order: 3; width: 100%; margin-left: 0; justify-content: space-between; }
   .tabs a { flex: 1; text-align: center; padding: 7px 5px; font-size: 12.5px; white-space: nowrap; }
+  #table { table-layout: fixed; }
+  #table th:first-child, #table td.rk { width: 30px; min-width: 30px; max-width: 30px; padding-left: 6px; }
+  #table th.sorted { width: 86px; }
+  td.pl .row1 { gap: 7px; }
   .bar-row { grid-template-columns: 20px minmax(90px, 150px) 1fr auto; }
   .hero { padding: 22px 0 14px; }
   .sheet .head { padding: 16px 16px 12px; gap: 12px; }
@@ -305,9 +318,9 @@ button.trophy:hover { border-color: var(--accent2); }
   .sheet .foot .btn { padding: 7px 9px; font-size: 13px; }
   .avatar.lg { width: 48px; height: 48px; font-size: 17px; }
   .sheet .head h2 { font-size: 21px; }
-  .answers { grid-template-columns: 1fr; }
-  .filters .sortbox { width: auto; }
-  .filters .sortbox select { flex: 1 1 auto; }
+  /* one column of numbers on a phone: the one being sorted */
+  th.col-sec, td.col-sec { display: none; }
+  td.pl { min-width: 0; }
   .compare-pick, .cmp-head { grid-template-columns: 1fr; }
   .compare-pick .vs { text-align: center; }
   .cmp-side.b { flex-direction: row; text-align: left; }
@@ -319,13 +332,61 @@ button.trophy:hover { border-color: var(--accent2); }
   .about td::before { content: attr(data-l) ': '; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- additions ---------- */
+.pod .who, .pod .nm, .pod .sub, .pod .val { display: block; }
+.pod > span:last-child { flex: none; text-align: right; }
+.warn { color: var(--gold); }
+select { background: var(--card); border: 1px solid var(--line2); border-radius: 10px; padding: 7px 9px; font-size: 13.5px; font-weight: 650; max-width: 100%; }
+td.pl .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.pl .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.rk, thead th:first-child { width: 46px; min-width: 46px; max-width: 46px; padding-left: 8px; padding-right: 4px; }
+thead th:first-child button { padding-left: 4px; }
+@media (min-width: 641px) {
+  td.pl, thead th:nth-child(2) { position: sticky; left: 46px; }
+  td.pl { background: var(--card); }
+  tbody tr:hover td.pl { background: #132a20; }
+  thead th:nth-child(2) { z-index: 3; background: #10261c; }
+}
+.linkish.name { text-align: inherit; }
+.radar text { fill: var(--muted); font-size: 12px; font-weight: 650; }
+.radar .radar-key text { fill: var(--text); font-size: 13px; font-weight: 750; }
+.pick { position: relative; }
+.suggest {
+  position: absolute; z-index: 25; left: 0; right: 0; top: calc(100% + 6px); background: var(--bg2); border: 1px solid var(--line2);
+  border-radius: 12px; box-shadow: var(--shadow); padding: 5px; max-height: 330px; overflow: auto;
+}
+.suggest[hidden] { display: none; }
+.suggest button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 9px; padding: 7px 9px; font-size: 14px; }
+.suggest button:hover, .suggest button.active { background: rgba(198, 244, 50, .14); }
+.suggest small { color: var(--muted); }
+.quiz-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 12px; }
+.clues { margin: 0 0 14px; padding-left: 22px; font-size: 16px; }
+.clues li { margin: 7px 0; color: #d3e2d8; }
+.clues li::marker { color: var(--accent); font-weight: 800; }
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.answer { justify-content: flex-start; padding: 12px 14px; font-size: 15px; white-space: normal; text-align: left; }
+.answer kbd { background: rgba(255, 255, 255, .08); border: 1px solid var(--line2); border-radius: 6px; padding: 0 7px; font-size: 12px; }
+.answer.wrong { border-color: rgba(255, 107, 107, .6); color: #ff9c9c; text-decoration: line-through; }
+.answer.right { border-color: var(--accent); background: rgba(198, 244, 50, .16); color: var(--accent); }
+.answer:disabled { cursor: default; }
+.quiz-result { margin-top: 14px; min-height: 44px; font-size: 15px; color: #d3e2d8; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.quiz-result .ok { color: var(--accent); font-weight: 800; }
+.quiz-result .bad { color: #ff9c9c; font-weight: 800; }
+.quiz-result kbd { background: rgba(0, 0, 0, .25); border: 1px solid rgba(0, 0, 0, .25); border-radius: 6px; padding: 0 6px; font-size: 12px; }
+@media (max-width: 640px) {
+  .answers { grid-template-columns: 1fr; }
+  .podium { grid-template-columns: 1fr; }
+  .filters .sortbox { width: auto; }
+  .filters .sortbox select { flex: 1 1 auto; }
+}
 </style>
 </head>
 <body>
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#tab=players" data-tab="players" aria-label="Football Stats, back to the rankings">
+    <a class="brand" href="#tab=players" data-tab="players" aria-label="Football Stats, back to the player table">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#c6f432"/><path d="M16 7.5l7 5.1-2.7 8.2h-8.6L9 12.6z" fill="#06110c"/><path d="M16 7.5V2.2M23 12.6l5.6-1.8M20.3 20.8l3.5 4.6M11.7 20.8l-3.5 4.6M9 12.6L3.4 10.8" stroke="#06110c" stroke-width="1.6" fill="none"/></svg>
       <span>Football <b>Stats</b></span>
     </a>
@@ -359,8 +420,8 @@ button.trophy:hover { border-color: var(--accent2); }
       </g>
     </svg>
     <div class="wrap">
-      <h1>Every number of <em><span id="hero-count">300</span> careers</em>, one page.</h1>
-      <p>Pick a statistic to see who leads it, filter by position, decade and country, open a player for the career timeline and the trophy cabinet, and put any two players side by side.</p>
+      <h1>Every number of <em><span id="hero-count">332</span> careers</em>, one table.</h1>
+      <p>Filter by position, by the decades a player played in and by country, sort by any statistic, open a player for the career timeline and the trophy cabinet, and put any two players side by side.</p>
       <div class="facts" id="facts"></div>
     </div>
   </div>
@@ -376,8 +437,8 @@ button.trophy:hover { border-color: var(--accent2); }
         </div>
         <div class="seg" id="pos" role="group" aria-label="Position"></div>
         <div class="sortbox">
-          <label for="sort">Rank by</label>
-          <select id="sort" aria-label="Rank by statistic"></select>
+          <label for="sort">Sort by</label>
+          <select id="sort" aria-label="Sort by statistic"></select>
         </div>
       </div>
       <div class="row">
@@ -393,21 +454,33 @@ button.trophy:hover { border-color: var(--accent2); }
   </div>
 
   <div class="wrap">
-    <div id="leaders">
-      <div class="section">
-        <h2 id="podium-title">Leaders</h2>
-        <div class="podium" id="podium"></div>
+    <div class="section">
+      <h2 id="podium-title">Leaders</h2>
+      <div class="podium" id="podium"></div>
+    </div>
+    <div class="section">
+      <h2>Top 10 <span id="chart-sub"></span></h2>
+      <div class="chart" id="chart"></div>
+    </div>
+
+    <div class="tablecard">
+      <details class="cols">
+        <summary>Choose the columns</summary>
+        <div class="grid" id="cols"></div>
+      </details>
+      <div class="tablewrap">
+        <table id="table">
+          <thead><tr id="head"></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
       </div>
-      <div class="section">
-        <h2>Top 10 <span id="chart-sub"></span></h2>
-        <div class="chart" id="chart"></div>
+      <div class="empty" id="empty" hidden>
+        <p><b>No player matches these filters.</b></p>
+        <p>Try another decade, another position, or clear the search.</p>
+        <button class="btn" id="empty-reset" type="button">Reset filters</button>
       </div>
     </div>
-    <div class="empty" id="empty" hidden>
-      <p><b>No player matches these filters.</b></p>
-      <p>Try another decade, another position, or clear the search.</p>
-      <button class="btn" id="empty-reset" type="button">Reset filters</button>
-    </div>
+    <p class="count" id="tablenote" style="margin:-18px 0 26px"></p>
   </div>
 </section>
 
@@ -470,12 +543,13 @@ button.trophy:hover { border-color: var(--accent2); }
 
       <h2>Finding a player</h2>
       <ul>
-        <li><b>Rank by.</b> Choose a statistic and the page shows the top ten of it, with a podium for the three leaders. Players with the same value share a rank. Players without a value for that statistic are left out.</li>
+        <li><b>Sort.</b> Click any column header, or use the <b>Sort by</b> list. The podium and the top ten always show the leaders of that statistic, whatever the table order. Clicking the same header again flips the order. Players without a value for that statistic stay at the bottom in both directions and are left out of the podium and the top ten. Players with the same value share a rank in the top ten.</li>
+        <li><b>Choose the columns</b> above the table hides the statistics you do not need and adds the ones that are off by default (minutes, penalty accuracy, scoring streak). On a phone the table shows the player and the sorted statistic only; the <b>Sort by</b> list changes which one.</li>
         <li><b>Position.</b> Every player is filed under one position: attacker, midfielder, defender or goalkeeper. The coloured tag is that position.</li>
         <li><b>Era.</b> The decade chips are the decades of the player's career, from the first year to the last. Choose <b>1990s</b> and you get everyone who played at any point in the 1990s; choose <b>1990s</b> and <b>2000s</b> together and you get everyone who played in either. The chips combine as "any of".</li>
         <li><b>Country</b> is the national team the player represented; West Germany counts as Germany. Typing a country name in the search box — “Russia”, “Portugal”, “USA” — filters the list to that country.</li>
         <li><b>Search</b> looks at player names and clubs and suggests matches while you type: players first by name, then countries. Use the arrow keys and <kbd>Enter</kbd>, or click a suggestion, to open a player or pick a country.</li>
-        <li>Click a player for the card: every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move to the previous and next player of the current ranking.</li>
+        <li>Click a row for the player card. The card has every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move to the previous and next player in the current list.</li>
       </ul>
       <p>Keyboard: <kbd>/</kbd> search, <kbd>R</kbd> random player, <kbd>Esc</kbd> close a card. The address bar always reflects the filters, the ranking and the open player, so a link shows exactly what you are looking at.</p>
 
@@ -793,7 +867,9 @@ const STATS = [
   { k: 'pacc', label: 'Penalty accuracy', long: 'Penalty accuracy (20+ scored)', unitLabel: 'per cent', get: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null) }
 ];
 const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
+const DEFAULT_COLS = ['m', 'g', 'a', 'h', 'tw', 'bd', 'ind', 'tt', 'cs', 'pen'];
 const fmtStat = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)) + (s.unit ? ' ' + s.unit : ''));
+const fmtCell = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)));
 const penAcc = p => (p.pen != null && p.patt ? 100 * p.pen / p.patt : null);
 
 const KEEP_UPPER = new Set(['UEFA', 'FIFA', 'CONMEBOL', 'CONCACAF', 'AFC', 'OFC', 'MLS', 'NASL', 'MVP', 'VDV', 'TM', 'U15', 'U17', 'U19', 'U20', 'U21', 'FA', 'DFL', 'CAF', 'ISL', 'II', 'III']);
@@ -811,7 +887,7 @@ const clubsLine = (p, max) => {
 /* ------------------------------------------------------------------ state */
 const state = {
   tab: 'players', pos: 'all', eras: new Set(), country: 'all', q: '',
-  sort: 'm', player: null, cmp: [null, null]
+  sort: 'm', dir: 'desc', cols: new Set(DEFAULT_COLS), player: null, cmp: [null, null]
 };
 const COUNTRY_NAME = {}, COUNTRY_COUNT = {};
 PLAYERS.forEach(p => { COUNTRY_NAME[p.c] = p.cn; COUNTRY_COUNT[p.c] = (COUNTRY_COUNT[p.c] || 0) + 1; });
@@ -845,6 +921,9 @@ function writeHash() {
   if (state.country !== 'all') q.set('c', state.country);
   if (state.q) q.set('q', state.q);
   if (state.sort !== 'm') q.set('sort', state.sort);
+  if (state.dir !== 'desc') q.set('dir', state.dir);
+  const cols = STATS.filter(x => state.cols.has(x.k)).map(x => x.k).join(',');
+  if (cols !== DEFAULT_COLS.join(',')) q.set('cols', cols);
   if (state.tab === 'compare' && state.cmp[0] != null && state.cmp[1] != null) q.set('vs', state.cmp[0] + '-' + state.cmp[1]);
   if (state.player != null) q.set('player', state.player);
   const s = q.toString();
@@ -860,6 +939,10 @@ function applyHash() {
   state.country = COUNTRIES.includes(q.get('c')) ? q.get('c') : 'all';
   state.q = q.get('q') || '';
   state.sort = STAT[q.get('sort')] ? q.get('sort') : 'm';
+  state.dir = q.get('dir') === 'asc' ? 'asc' : 'desc';
+  const cols = q.get('cols') ? q.get('cols').split(',').filter(k => STAT[k]) : DEFAULT_COLS;
+  state.cols = new Set(cols.length ? cols : DEFAULT_COLS);
+  state.cols.add(state.sort);
   if (q.get('vs')) {
     const [a, b] = q.get('vs').split('-').map(Number);
     if (byId.has(a) && byId.has(b)) state.cmp = [a, b];
@@ -880,13 +963,13 @@ function filtered() {
     if (q && !cq && !searchKey(p).includes(q)) return false;
     return true;
   });
-  const s = STAT[state.sort];
+  const s = STAT[state.sort], dir = state.dir === 'asc' ? 1 : -1;
   list.sort((a, b) => {
     const va = s.get(a), vb = s.get(b);
     if (va == null && vb == null) return a.n.localeCompare(b.n);
     if (va == null) return 1;
     if (vb == null) return -1;
-    return vb - va || a.n.localeCompare(b.n);
+    return (va - vb) * dir || a.n.localeCompare(b.n);
   });
   return list;
 }
@@ -928,7 +1011,7 @@ function buildControls() {
     '<span class="fact"><b>' + PLAYERS.length + '</b> players</span>' +
     '<span class="fact"><b>' + META.countries + '</b> countries</span>' +
     '<span class="fact"><b>' + decades[0] + 's–' + decades[decades.length - 1] + 's</b> · ' + decades.length + ' decades</span>' +
-    '<span class="fact"><b>' + STATS.length + '</b> statistics to rank by</span>' +
+    '<span class="fact"><b>' + STATS.length + '</b> statistics to sort by</span>' +
     '<span class="fact">Built <b>' + esc(META.built) + '</b></span>';
   $('#foot-meta').textContent = PLAYERS.length + ' players · built ' + META.built;
 
@@ -938,6 +1021,7 @@ function buildControls() {
     decades.map(d => '<button type="button" class="chip" data-era="' + d + '">' + d + 's</button>').join('');
   $('#country').innerHTML = '<option value="all">All countries</option>' + COUNTRIES.map(c => '<option value="' + c + '">' + esc(COUNTRY_NAME[c]) + ' (' + COUNTRY_COUNT[c] + ')</option>').join('');
   $('#sort').innerHTML = STATS.map(s => '<option value="' + s.k + '">' + esc(s.long) + '</option>').join('');
+  $('#cols').innerHTML = STATS.map(s => '<label class="check"><input type="checkbox" data-col="' + s.k + '">' + esc(s.long) + '</label>').join('');
 
   $('#pos').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.pos = b.dataset.pos; changed(); });
   $('#eras').addEventListener('click', e => {
@@ -951,7 +1035,25 @@ function buildControls() {
     if (countryQuery(key(state.q))) state.q = '';             // the typed country would win over the list
     changed();
   });
-  $('#sort').addEventListener('change', e => { state.sort = e.target.value; changed(); });
+  $('#sort').addEventListener('change', e => { state.sort = e.target.value; state.dir = 'desc'; state.cols.add(state.sort); changed(); });
+  $('#cols').addEventListener('change', e => {
+    const k = e.target.dataset.col; if (!k) return;
+    if (e.target.checked) state.cols.add(k);
+    else {
+      if (state.cols.size === 1) { e.target.checked = true; return; }
+      state.cols.delete(k);
+      if (state.sort === k) { state.sort = 'm'; state.dir = 'desc'; state.cols.add('m'); }
+    }
+    changed();
+  });
+  $('#head').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !b.dataset.sort) return;
+    if (state.sort === b.dataset.sort) state.dir = state.dir === 'desc' ? 'asc' : 'desc';
+    else { state.sort = b.dataset.sort; state.dir = 'desc'; state.cols.add(state.sort); }
+    changed();
+  });
+  $('#rows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) openPlayer(+tr.dataset.id); });
+  $('#rows').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const tr = e.target.closest('tr'); if (tr) { e.preventDefault(); openPlayer(+tr.dataset.id); } } });
   const q = $('#q'), sug = $('#sug');
   q.addEventListener('input', () => { state.q = q.value; changed(); drawSuggestions(); });
   q.addEventListener('focus', () => { if (q.value) drawSuggestions(); });
@@ -988,11 +1090,12 @@ function syncControls() {
   const q = $('#q');
   if (q.value !== state.q) q.value = state.q;
   $('#searchbox').classList.toggle('has', !!state.q);
+  $$('#cols input').forEach(i => { i.checked = state.cols.has(i.dataset.col); i.disabled = i.dataset.col === state.sort; });
   $$('.tabs a').forEach(a => { const on = a.dataset.tab === state.tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + state.tab; });
 }
 
-function changed() { syncControls(); renderAll(); writeHash(); }
+function changed() { $('#sug').hidden = true; syncControls(); renderAll(); writeHash(); }
 
 function renderPlayers() {
   const list = filtered();
@@ -1025,8 +1128,32 @@ function renderPlayers() {
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
       '<span class="track"><i style="width:' + (max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
   }).join('');
+  // the table of everyone who matches
+  const cols = STATS.filter(x => state.cols.has(x.k));
+  $('#head').innerHTML = '<th><button type="button" tabindex="-1">#</button></th><th><button type="button" tabindex="-1">Player</button></th>' +
+    cols.map(x => '<th class="' + (x.k === state.sort ? 'sorted ' + (state.dir === 'asc' ? 'asc' : 'desc') : 'col-sec') + '">' +
+      '<button type="button" data-sort="' + x.k + '" title="Sort by ' + esc(x.long) + '">' + esc(x.label) + '</button></th>').join('');
+  const colMax = {};
+  cols.forEach(x => { colMax[x.k] = Math.max(0, ...list.map(p => x.get(p) || 0)); });
+  $('#rows').innerHTML = list.map((p, i) => {
+    const thin = p.tm < 0.6 * p.m;
+    const sub = flagName(p) + ' · ' + p.y[0] + '–' + p.y[1] + (thin ? ' · <span class="warn" title="The match list holds ' + nf(p.tm) + ' of ' + nf(p.m) + ' career matches">partial match list</span>' : '');
+    return '<tr data-id="' + p.id + '" tabindex="0" aria-label="' + esc(p.n) + ', ' + POS[p.p].one.toLowerCase() + '">' +
+      '<td class="rk">' + (i + 1) + '</td>' +
+      '<td class="pl"><div class="row1"><span class="avatar" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span>' +
+      '<div style="min-width:0"><div class="nm">' + esc(p.n) + ' ' + posTag(p) + '</div><div class="sub">' + sub + '</div></div></div></td>' +
+      cols.map(x => {
+        const v = x.get(p);
+        const cls = x.k === state.sort ? 'sorted' : 'col-sec';
+        if (v == null) return '<td class="' + cls + '"><span class="dash">–</span></td>';
+        const bar = x.k === state.sort && colMax[x.k] > 0 ? '<i class="mini" style="width:' + (100 * v / colMax[x.k]).toFixed(1) + '%"></i>' : '';
+        return '<td class="' + cls + '">' + fmtCell(x, v) + bar + '</td>';
+      }).join('') + '</tr>';
+  }).join('');
   $('#empty').hidden = list.length > 0;
-  $('#leaders').hidden = list.length === 0;
+  $('#table').hidden = list.length === 0;
+  $('#tablenote').innerHTML = 'Sorted by <b>' + esc(s.long.toLowerCase()) + '</b>, ' + (state.dir === 'desc' ? 'largest first' : 'smallest first') + '. “–” means the source has no value. ' +
+    (cols.some(x => x.k === 'tw') ? 'Tackles cover only the seasons with tackle data. ' : '') + 'Click a player for the full card and the sources.';
 }
 
 function renderAll() {
@@ -1160,7 +1287,7 @@ function closePlayer(fromHash) {
   state.player = null;
   $('#modal').hidden = true;
   document.body.style.overflow = '';
-  if (!fromHash) { writeHash(); const b = $('#chart [data-id="' + id + '"]'); if (b && state.tab === 'players') b.focus({ preventScroll: true }); }
+  if (!fromHash) { writeHash(); const b = $('#rows tr[data-id="' + id + '"]') || $('#chart [data-id="' + id + '"]'); if (b && state.tab === 'players') b.focus({ preventScroll: true }); }
 }
 
 function setupModal() {

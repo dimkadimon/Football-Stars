@@ -63,7 +63,9 @@ const STATS = [
   { k: 'pacc', label: 'Penalty accuracy', long: 'Penalty accuracy (20+ scored)', unitLabel: 'per cent', get: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null) }
 ];
 const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
+const DEFAULT_COLS = ['m', 'g', 'a', 'h', 'tw', 'bd', 'ind', 'tt', 'cs', 'pen'];
 const fmtStat = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)) + (s.unit ? ' ' + s.unit : ''));
+const fmtCell = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)));
 const penAcc = p => (p.pen != null && p.patt ? 100 * p.pen / p.patt : null);
 
 const KEEP_UPPER = new Set(['UEFA', 'FIFA', 'CONMEBOL', 'CONCACAF', 'AFC', 'OFC', 'MLS', 'NASL', 'MVP', 'VDV', 'TM', 'U15', 'U17', 'U19', 'U20', 'U21', 'FA', 'DFL', 'CAF', 'ISL', 'II', 'III']);
@@ -81,7 +83,7 @@ const clubsLine = (p, max) => {
 /* ------------------------------------------------------------------ state */
 const state = {
   tab: 'players', pos: 'all', eras: new Set(), country: 'all', q: '',
-  sort: 'm', player: null, cmp: [null, null]
+  sort: 'm', dir: 'desc', cols: new Set(DEFAULT_COLS), player: null, cmp: [null, null]
 };
 const COUNTRY_NAME = {}, COUNTRY_COUNT = {};
 PLAYERS.forEach(p => { COUNTRY_NAME[p.c] = p.cn; COUNTRY_COUNT[p.c] = (COUNTRY_COUNT[p.c] || 0) + 1; });
@@ -115,6 +117,9 @@ function writeHash() {
   if (state.country !== 'all') q.set('c', state.country);
   if (state.q) q.set('q', state.q);
   if (state.sort !== 'm') q.set('sort', state.sort);
+  if (state.dir !== 'desc') q.set('dir', state.dir);
+  const cols = STATS.filter(x => state.cols.has(x.k)).map(x => x.k).join(',');
+  if (cols !== DEFAULT_COLS.join(',')) q.set('cols', cols);
   if (state.tab === 'compare' && state.cmp[0] != null && state.cmp[1] != null) q.set('vs', state.cmp[0] + '-' + state.cmp[1]);
   if (state.player != null) q.set('player', state.player);
   const s = q.toString();
@@ -130,6 +135,10 @@ function applyHash() {
   state.country = COUNTRIES.includes(q.get('c')) ? q.get('c') : 'all';
   state.q = q.get('q') || '';
   state.sort = STAT[q.get('sort')] ? q.get('sort') : 'm';
+  state.dir = q.get('dir') === 'asc' ? 'asc' : 'desc';
+  const cols = q.get('cols') ? q.get('cols').split(',').filter(k => STAT[k]) : DEFAULT_COLS;
+  state.cols = new Set(cols.length ? cols : DEFAULT_COLS);
+  state.cols.add(state.sort);
   if (q.get('vs')) {
     const [a, b] = q.get('vs').split('-').map(Number);
     if (byId.has(a) && byId.has(b)) state.cmp = [a, b];
@@ -150,13 +159,13 @@ function filtered() {
     if (q && !cq && !searchKey(p).includes(q)) return false;
     return true;
   });
-  const s = STAT[state.sort];
+  const s = STAT[state.sort], dir = state.dir === 'asc' ? 1 : -1;
   list.sort((a, b) => {
     const va = s.get(a), vb = s.get(b);
     if (va == null && vb == null) return a.n.localeCompare(b.n);
     if (va == null) return 1;
     if (vb == null) return -1;
-    return vb - va || a.n.localeCompare(b.n);
+    return (va - vb) * dir || a.n.localeCompare(b.n);
   });
   return list;
 }
@@ -198,7 +207,7 @@ function buildControls() {
     '<span class="fact"><b>' + PLAYERS.length + '</b> players</span>' +
     '<span class="fact"><b>' + META.countries + '</b> countries</span>' +
     '<span class="fact"><b>' + decades[0] + 's–' + decades[decades.length - 1] + 's</b> · ' + decades.length + ' decades</span>' +
-    '<span class="fact"><b>' + STATS.length + '</b> statistics to rank by</span>' +
+    '<span class="fact"><b>' + STATS.length + '</b> statistics to sort by</span>' +
     '<span class="fact">Built <b>' + esc(META.built) + '</b></span>';
   $('#foot-meta').textContent = PLAYERS.length + ' players · built ' + META.built;
 
@@ -208,6 +217,7 @@ function buildControls() {
     decades.map(d => '<button type="button" class="chip" data-era="' + d + '">' + d + 's</button>').join('');
   $('#country').innerHTML = '<option value="all">All countries</option>' + COUNTRIES.map(c => '<option value="' + c + '">' + esc(COUNTRY_NAME[c]) + ' (' + COUNTRY_COUNT[c] + ')</option>').join('');
   $('#sort').innerHTML = STATS.map(s => '<option value="' + s.k + '">' + esc(s.long) + '</option>').join('');
+  $('#cols').innerHTML = STATS.map(s => '<label class="check"><input type="checkbox" data-col="' + s.k + '">' + esc(s.long) + '</label>').join('');
 
   $('#pos').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.pos = b.dataset.pos; changed(); });
   $('#eras').addEventListener('click', e => {
@@ -221,7 +231,25 @@ function buildControls() {
     if (countryQuery(key(state.q))) state.q = '';             // the typed country would win over the list
     changed();
   });
-  $('#sort').addEventListener('change', e => { state.sort = e.target.value; changed(); });
+  $('#sort').addEventListener('change', e => { state.sort = e.target.value; state.dir = 'desc'; state.cols.add(state.sort); changed(); });
+  $('#cols').addEventListener('change', e => {
+    const k = e.target.dataset.col; if (!k) return;
+    if (e.target.checked) state.cols.add(k);
+    else {
+      if (state.cols.size === 1) { e.target.checked = true; return; }
+      state.cols.delete(k);
+      if (state.sort === k) { state.sort = 'm'; state.dir = 'desc'; state.cols.add('m'); }
+    }
+    changed();
+  });
+  $('#head').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !b.dataset.sort) return;
+    if (state.sort === b.dataset.sort) state.dir = state.dir === 'desc' ? 'asc' : 'desc';
+    else { state.sort = b.dataset.sort; state.dir = 'desc'; state.cols.add(state.sort); }
+    changed();
+  });
+  $('#rows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) openPlayer(+tr.dataset.id); });
+  $('#rows').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const tr = e.target.closest('tr'); if (tr) { e.preventDefault(); openPlayer(+tr.dataset.id); } } });
   const q = $('#q'), sug = $('#sug');
   q.addEventListener('input', () => { state.q = q.value; changed(); drawSuggestions(); });
   q.addEventListener('focus', () => { if (q.value) drawSuggestions(); });
@@ -258,11 +286,12 @@ function syncControls() {
   const q = $('#q');
   if (q.value !== state.q) q.value = state.q;
   $('#searchbox').classList.toggle('has', !!state.q);
+  $$('#cols input').forEach(i => { i.checked = state.cols.has(i.dataset.col); i.disabled = i.dataset.col === state.sort; });
   $$('.tabs a').forEach(a => { const on = a.dataset.tab === state.tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + state.tab; });
 }
 
-function changed() { syncControls(); renderAll(); writeHash(); }
+function changed() { $('#sug').hidden = true; syncControls(); renderAll(); writeHash(); }
 
 function renderPlayers() {
   const list = filtered();
@@ -295,8 +324,32 @@ function renderPlayers() {
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
       '<span class="track"><i style="width:' + (max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
   }).join('');
+  // the table of everyone who matches
+  const cols = STATS.filter(x => state.cols.has(x.k));
+  $('#head').innerHTML = '<th><button type="button" tabindex="-1">#</button></th><th><button type="button" tabindex="-1">Player</button></th>' +
+    cols.map(x => '<th class="' + (x.k === state.sort ? 'sorted ' + (state.dir === 'asc' ? 'asc' : 'desc') : 'col-sec') + '">' +
+      '<button type="button" data-sort="' + x.k + '" title="Sort by ' + esc(x.long) + '">' + esc(x.label) + '</button></th>').join('');
+  const colMax = {};
+  cols.forEach(x => { colMax[x.k] = Math.max(0, ...list.map(p => x.get(p) || 0)); });
+  $('#rows').innerHTML = list.map((p, i) => {
+    const thin = p.tm < 0.6 * p.m;
+    const sub = flagName(p) + ' · ' + p.y[0] + '–' + p.y[1] + (thin ? ' · <span class="warn" title="The match list holds ' + nf(p.tm) + ' of ' + nf(p.m) + ' career matches">partial match list</span>' : '');
+    return '<tr data-id="' + p.id + '" tabindex="0" aria-label="' + esc(p.n) + ', ' + POS[p.p].one.toLowerCase() + '">' +
+      '<td class="rk">' + (i + 1) + '</td>' +
+      '<td class="pl"><div class="row1"><span class="avatar" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span>' +
+      '<div style="min-width:0"><div class="nm">' + esc(p.n) + ' ' + posTag(p) + '</div><div class="sub">' + sub + '</div></div></div></td>' +
+      cols.map(x => {
+        const v = x.get(p);
+        const cls = x.k === state.sort ? 'sorted' : 'col-sec';
+        if (v == null) return '<td class="' + cls + '"><span class="dash">–</span></td>';
+        const bar = x.k === state.sort && colMax[x.k] > 0 ? '<i class="mini" style="width:' + (100 * v / colMax[x.k]).toFixed(1) + '%"></i>' : '';
+        return '<td class="' + cls + '">' + fmtCell(x, v) + bar + '</td>';
+      }).join('') + '</tr>';
+  }).join('');
   $('#empty').hidden = list.length > 0;
-  $('#leaders').hidden = list.length === 0;
+  $('#table').hidden = list.length === 0;
+  $('#tablenote').innerHTML = 'Sorted by <b>' + esc(s.long.toLowerCase()) + '</b>, ' + (state.dir === 'desc' ? 'largest first' : 'smallest first') + '. “–” means the source has no value. ' +
+    (cols.some(x => x.k === 'tw') ? 'Tackles cover only the seasons with tackle data. ' : '') + 'Click a player for the full card and the sources.';
 }
 
 function renderAll() {
@@ -430,7 +483,7 @@ function closePlayer(fromHash) {
   state.player = null;
   $('#modal').hidden = true;
   document.body.style.overflow = '';
-  if (!fromHash) { writeHash(); const b = $('#chart [data-id="' + id + '"]'); if (b && state.tab === 'players') b.focus({ preventScroll: true }); }
+  if (!fromHash) { writeHash(); const b = $('#rows tr[data-id="' + id + '"]') || $('#chart [data-id="' + id + '"]'); if (b && state.tab === 'players') b.focus({ preventScroll: true }); }
 }
 
 function setupModal() {
