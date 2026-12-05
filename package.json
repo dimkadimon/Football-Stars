@@ -1,0 +1,17 @@
+{
+  "name": "football-stats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A single-file site of football player statistics: filter by position and era, sort by any statistic, compare any two players.",
+  "license": "MIT",
+  "scripts": {
+    "fetch:wiki": "node tools/fetch-players.js data/src wiki",
+    "fetch:tm": "node tools/fetch-players.js data/src tm",
+    "data": "node tools/build-players.js data/src",
+    "build": "node tools/build.js",
+    "test": "node tools/smoke-test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
