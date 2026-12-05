@@ -105,14 +105,21 @@ async function fetchTm(dir, only) {
       if (!games || !games.data || !Array.isArray(games.data.performance)) throw new Error('no match list');
       // 2. the titles: one heading with a count per title or award, each followed by its table
       await page.goto('https://www.transfermarkt.com/-/erfolge/spieler/' + job.id, { waitUntil: 'domcontentloaded', timeout: 90000 });
-      await page.waitForTimeout(500);
-      const titles = await page.evaluate(() => Array.from(document.querySelectorAll('h2')).map(h => {
+      // each title is a heading with its count, followed by a table of the seasons and the team
+      const readTitles = () => page.evaluate(() => Array.from(document.querySelectorAll('h2')).map(h => {
         const m = /^(\d+)x\s+(.*)$/i.exec((h.innerText || '').replace(/\s+/g, ' ').trim());
         if (!m) return null;
-        const table = h.nextElementSibling && h.nextElementSibling.tagName === 'TABLE' ? h.nextElementSibling : null;
-        const rows = table ? Array.from(table.querySelectorAll('tr')).map(tr => (tr.innerText || '').replace(/\s+/g, ' ').trim()) : [];
+        let table = null;
+        for (let el = h.nextElementSibling, i = 0; el && i < 3 && !table; el = el.nextElementSibling, i++) table = el.querySelector ? el.querySelector('table') : null;
+        const rows = table ? Array.from(table.querySelectorAll('tr')).map(tr => Array.from(tr.children).map(td => (td.innerText || '').replace(/\s+/g, ' ').trim())) : [];
         return { count: +m[1], name: m[2], rows };
       }).filter(Boolean));
+      let titles = null;
+      for (let attempt = 0; attempt < 4 && !titles; attempt++) {
+        try { await page.waitForSelector('h2', { timeout: 8000 }); await page.waitForTimeout(400); titles = await readTitles(); }
+        catch (e) { await page.waitForTimeout(800); }                       // the page sometimes reloads itself once
+      }
+      if (!titles) throw new Error('no title list');
       const name = await page.evaluate(() => { const h = document.querySelector('h1'); return h ? (h.innerText || '').replace(/\s+/g, ' ').trim() : ''; });
       fs.writeFileSync(file, JSON.stringify({ id: job.id, title: job.title, name, games: games.data.performance, titles }));
     } catch (e) { failed.push(job.title + ' (' + job.id + '): ' + e.message.slice(0, 80)); }

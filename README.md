@@ -1,47 +1,47 @@
 # Football Stats
 
-A single-file website of football player statistics. Filter 274 players by position and by the decades they played in, sort them by any of 13 statistics, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
+A single-file website of football player statistics. Rank 332 players by any of 13 statistics, filter them by position, decade and country, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
 
 **Open `index.html` in a browser.** The data, the styles and the code are all inside that one file, so it works offline and needs no server.
 
 ## What you can do
 
-- **Filter** by position (attacker, midfielder, defender, goalkeeper), by the decade a player played in (1940s to 2020s, any combination), by country, and by a search on the name, the country or the clubs.
-- **Sort** by matches, goals, assists, hat-tricks, scoring streak, tackles won, Ballons d'Or, individual awards, team trophies, clean sheets, longest goal, minutes or penalties. Click a column header or use the *Sort by* list; click again to flip the order.
-- **Open a player** for every statistic, the share of matches played in each position, a year-by-year timeline of matches and goals, and the full trophy cabinet. The arrow keys move through the list.
+- **Rank by** matches, goals, assists, hat-tricks, scoring streak, tackles won, Ballons d'Or, individual awards, team trophies, clean sheets, minutes, penalties or penalty accuracy. The page shows the top ten of the chosen statistic and a podium for the three leaders; players with the same value share a rank.
+- **Filter** by position (attacker, midfielder, defender, goalkeeper), by the decades a player played in (1940s to 2020s, any combination), by country, and by a search on the name, the clubs or the country. Typing a country name — "Russia", "Portugal", "USA" — filters to that country instead of matching clubs with the letters in their name.
+- **Open a player** for every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move through the ranking.
 - **Compare** any two players with a bar per statistic and a radar chart.
 - **Quiz**: five clues, four names.
-- The address bar always reflects the filters, the sort and the open player, so a link shows exactly what you were looking at.
+- The address bar always reflects the filters, the ranking and the open player, so a link shows exactly what you were looking at.
 
-The *How it works* page of the site explains the filters and defines every statistic.
+The *How it works* page of the site explains the filters, defines every statistic and says what is complete and what is not.
 
 ## Statistics and sources
 
 | Statistic | Source | Notes |
 |---|---|---|
-| Matches, goals | Wikipedia career tables and infoboxes | Club and country. Every competition for 264 players; for 10 players the infobox totals (league, sometimes with state leagues) plus the national team. |
-| Assists, hat-tricks, scoring streak, tackles won, clean sheets, penalties, minutes | Transfermarkt match logs | Counted in the matches of the player's match list. The lists are complete for recent players and thin for older ones; the site marks a list that holds less than 60% of the career. |
-| Positions | Transfermarkt match logs | The position recorded in each match. The tag on a row is the player's main position; a player also appears under any other line that took a quarter of their matches. |
-| Ballon d'Or, individual awards, team trophies | Transfermarkt titles pages | Youth titles, second-tier titles and Olympic medals are left out. |
-| Longest goal | Guinness World Records, ESPN, The18 | Three measured records, two reported distances, two estimates. Each card names the match and links the source. |
+| Matches, goals | Wikipedia career tables and infoboxes | Club and country. Every competition for 317 players; for 15 players the infobox totals (league, sometimes with state leagues) plus the national team, because the article has no complete career table. |
+| Year-by-year matches and goals | Wikipedia | Shown for 299 players: club and country by year for 285, club seasons only for 14. Left out when the article's season rows do not add up to the total, so the chart never contradicts the card. |
+| Assists, hat-tricks, scoring streak, tackles won, clean sheets, penalties, minutes | Transfermarkt match logs | Counted in the matches of the player's match list. The lists are complete for recent players and thin for older ones; the card says how much of the career the list holds. |
+| Positions | Transfermarkt match logs | The position recorded in each match. Every player is filed under one position — the one they are known for — and the card shows the split between the detailed positions. |
+| Ballon d'Or, individual awards, top-scorer awards, team trophies | Transfermarkt titles pages | Youth titles, second-tier titles and Olympic medals are left out. Each title lists the years it was won. |
 | Identifiers, birth dates, citizenships | Wikidata | |
 
-Tackles were not recorded before 2018, so the figure covers the seasons from 2018 (or the first season with tackle data) and is not a career total.
+Tackles are missing from the older seasons of the match lists: 159 players have tackle data at all, the earliest season is 2012. The figure covers the seasons from the first one with tackle data (the card gives the year) and is not a career total.
 
 ## Rebuilding
 
 The site is generated. `index.html` is built from `src/`, and `src/data/players.js` is built from the downloaded sources.
 
 ```
-npm install                      # Playwright, used to fetch and to test
+npm install                                  # Playwright, used to fetch and to test
 node tools/fetch-players.js data/src wiki    # Wikipedia articles and Wikidata facts
 node tools/fetch-players.js data/src tm      # Transfermarkt match logs and titles
 node tools/build-players.js data/src         # parse, check, write src/data/players.js
 node tools/build.js                          # write index.html
-node tools/smoke-test.js                     # open the page in a headless browser and check it
+npm test                                     # open the page in a headless browser and check it
 ```
 
-`build-players.js` prints everything that looks off (a career table that disagrees with the infobox, a position that differs from the list, a thin match list), so nothing is silently wrong. The raw downloads in `data/` are several hundred megabytes and are not kept in the repository.
+`build-players.js` prints everything that looks off (a career table that disagrees with the infobox, a position that differs from the match list, a thin match list, a country it does not recognise), so nothing is silently wrong. The raw downloads in `data/` are several hundred megabytes and are not kept in the repository.
 
 ## Layout
 
@@ -50,11 +50,11 @@ index.html              the site, generated
 src/template.html       the page structure and the "How it works" text
 src/style.css           the stylesheet
 src/app.js              the application code
+src/flags.js            the national flags, drawn as inline SVG
 src/data/players.js     the player data, generated
 tools/players-list.js   the list of players and their expected position
 tools/fetch-players.js  downloads the sources
 tools/build-players.js  parses and checks the sources
-tools/records.js        the longest-goal records, entered by hand
 tools/countries.js      country names to FIFA codes
 tools/build.js          inlines everything into index.html
 tools/smoke-test.js     the browser test

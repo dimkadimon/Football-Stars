@@ -1,6 +1,6 @@
-// The players on the site: [Wikipedia article title, position the player is known for].
-// The position is only used to check the one derived from the match data
-// (A attacker, M midfielder, D defender, G goalkeeper).
+// The players on the site: [Wikipedia article title, position the player is known for]
+// (A attacker, M midfielder, D defender, G goalkeeper). The position is the one shown on the site;
+// the match data adds the share of matches played in each line on the player's card.
 module.exports = [
   // ---- attackers ----
   ['Pelé', 'A'], ['Diego Maradona', 'A'], ['Ronaldo (Brazilian footballer)', 'A'], ['Lionel Messi', 'A'], ['Cristiano Ronaldo', 'A'],
@@ -61,5 +61,40 @@ module.exports = [
   ['Keylor Navas', 'G'], ['Emiliano Martínez', 'G'], ['Unai Simón', 'G'], ['Yann Sommer', 'G'], ['Sepp Maier', 'G'],
   ['Harald Schumacher', 'G'], ['Gordon Banks', 'G'], ['Ray Clemence', 'G'], ['Peter Shilton', 'G'], ['Rinat Dasayev', 'G'],
   ['José Luis Chilavert', 'G'], ['René Higuita', 'G'], ['Rogerio Ceni', 'G'], ['Taffarel', 'G'], ['Jens Lehmann', 'G'],
-  ['Asmir Begović', 'G'], ['Tom King (footballer, born 1995)', 'G']
+  ['Asmir Begović', 'G'], ['Tom King (footballer, born 1995)', 'G'],
+  // ---- more countries: every country in the FIFA top 30 (November 2026) has at least three players ----
+  // Russia
+  ['Andrei Arshavin', 'A'], ['Aleksandr Kerzhakov', 'A'], ['Valeri Karpin', 'M'], ['Igor Akinfeev', 'G'],
+  // Australia
+  ['Harry Kewell', 'A'], ['Mark Viduka', 'A'], ['Tim Cahill', 'M'], ['Mark Schwarzer', 'G'],
+  // United States
+  ['Landon Donovan', 'A'], ['Clint Dempsey', 'A'], ['Christian Pulisic', 'A'], ['Tim Howard', 'G'],
+  // Japan
+  ['Kazuyoshi Miura', 'A'], ['Hidetoshi Nakata', 'M'], ['Shinji Kagawa', 'M'], ['Keisuke Honda', 'M'],
+  // Austria
+  ['Anton Polster', 'A'], ['Marko Arnautović', 'A'], ['Andreas Herzog', 'M'], ['David Alaba', 'D'],
+  // Ecuador
+  ['Enner Valencia', 'A'], ['Alex Aguinaga', 'M'], ['Antonio Valencia', 'M'],
+  // Morocco
+  ['Hakim Ziyech', 'A'], ['Noureddine Naybet', 'D'], ['Yassine Bounou', 'G'],
+  // Switzerland
+  ['Xherdan Shaqiri', 'A'], ['Alexander Frei', 'A'], ['Granit Xhaka', 'M'],
+  // Senegal
+  ['El-Hadji Diouf', 'A'], ['Papa Bouba Diop', 'M'], ['Kalidou Koulibaly', 'D'],
+  // Denmark
+  ['Jon Dahl Tomasson', 'A'], ['Christian Eriksen', 'M'], ['Michael Laudrup', 'M'],
+  // Iran
+  ['Sardar Azmoun', 'A'], ['Mehdi Taremi', 'A'], ['Ali Karimi', 'M'], ['Mehdi Mahdavikia', 'M'],
+  // Canada
+  ['Jonathan David', 'A'], ['Atiba Hutchinson', 'M'], ['Stephen Eustáquio', 'M'],
+  // Egypt
+  ['Omar Marmoush', 'A'], ['Mohamed Aboutrika', 'M'], ['Essam El-Hadary', 'G'],
+  // Mexico
+  ['Javier Hernández', 'A'], ['Carlos Vela', 'A'], ['Andrés Guardado', 'M'], ['Guillermo Ochoa', 'G'],
+  // Ivory Coast
+  ['Salomon Kalou', 'A'], ['Didier Zokora', 'M'], ['Kolo Touré', 'D'],
+  // Nigeria
+  ['Nwankwo Kanu', 'A'], ['Ademola Lookman', 'A'], ['Mikel John Obi', 'M'],
+  // South Korea
+  ['Cha Bum-kun', 'A'], ['Hong Myung-bo', 'D'], ['Kim Min-jae (footballer)', 'D']
 ];

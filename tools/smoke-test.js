@@ -4,13 +4,26 @@
  * Run:  NODE_PATH=<playwright node_modules> node tools/smoke-test.js [index.html]
  */
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const file = path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
+const root = path.join(__dirname, '..');
+const file = path.resolve(process.argv[2] || path.join(root, 'index.html'));
 const url = 'file://' + file;
 const failures = [];
 const check = (ok, what) => { if (!ok) failures.push(what); console.log((ok ? 'ok   ' : 'FAIL ') + what); };
+
+// the same data the page uses, to work out what the right answer is
+const { PLAYERS, PLAYER_META } = new Function(fs.readFileSync(path.join(root, 'src', 'data', 'players.js'), 'utf8') + '\nreturn { PLAYERS, PLAYER_META };')();
+const byId = new Map(PLAYERS.map(p => [p.id, p]));
+const key = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const GET = {
+  m: p => p.m, g: p => p.g, a: p => p.a, h: p => p.h, ls: p => p.ls, tw: p => (p.ty ? p.tw : null), bd: p => p.bd,
+  ind: p => (p.it == null ? null : p.it + p.ts), tt: p => p.tt, cs: p => p.cs, min: p => p.min, pen: p => p.pen,
+  pacc: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null)
+};
+const n = PLAYERS.length;
 
 (async () => {
   const browser = await chromium.launch();
@@ -19,67 +32,110 @@ const check = (ok, what) => { if (!ok) failures.push(what); console.log((ok ? 'o
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('request', r => { if (!/^(file|data):/.test(r.url())) external.push(r.url()); });
-  await page.goto(url);
-  await page.waitForSelector('#rows tr');
 
-  const rows = () => page.$$eval('#rows tr', trs => trs.map(tr => ({ id: +tr.dataset.id, cells: Array.from(tr.children).map(td => td.textContent.trim()) })));
   const count = async () => +(await page.textContent('#count')).match(/\d+/)[0];
-  const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
+  const bars = () => page.$$eval('#chart .bar-row', els => els.map(e => ({
+    id: +e.dataset.id, name: e.querySelector('.nm').textContent.trim().replace(/\s+[AMDG]$/, ''), pos: e.querySelector('.pos').textContent.trim(),
+    v: parseFloat(e.querySelector('.v').textContent.replace(/,/g, ''))
+  })));
+  const open = async id => { await page.goto(url + '#player=' + id); await page.waitForSelector('#modal:not([hidden])'); };
 
-  let r = await rows();
-  check(r.length === 274 && await count() === 274, 'the table lists 274 players');
-  check(await page.$$eval('#podium .pod', e => e.length) === 3, 'the podium shows three leaders');
-  check(await page.$$eval('#chart .bar-row', e => e.length) === 10, 'the chart shows ten bars');
-  check((await page.textContent('#podium .pod .nm')) === 'Peter Shilton', 'matches are led by Peter Shilton');
+  // ---------------------------------------------------------------- the data itself
+  const bad = [];
+  PLAYERS.forEach(p => {
+    if (!['A', 'M', 'D', 'G'].includes(p.p)) bad.push(p.n + ': position ' + p.p);
+    if (!p.sp || !p.sp.length) bad.push(p.n + ': no clubs');
+    if (!p.pp || !p.pp.length || p.pp.reduce((a, x) => a + x[1], 0) !== 100) bad.push(p.n + ': position shares do not add up to 100');
+    (p.tr || []).forEach(t => { if (t.length !== 4 || !Array.isArray(t[3]) || t[3].length !== t[1]) bad.push(p.n + ': trophy row ' + t[0]); });
+    if (p.yr && p.yr.length > 1) {
+      const sm = p.yr.reduce((a, y) => a + y[1], 0), sg = p.yr.reduce((a, y) => a + y[2], 0);
+      const tm = p.yrk === 'club' ? p.cm : p.m, tg = p.yrk === 'club' ? p.cg : p.g;
+      if (sm !== tm || sg !== tg) bad.push(p.n + ': timeline ' + sm + '/' + sg + ' vs totals ' + tm + '/' + tg);
+    }
+  });
+  check(bad.length === 0, 'the data is consistent: one position each, clubs, position shares, trophy rows, timelines that add up' + (bad.length ? ' — ' + bad.slice(0, 6).join('; ') : ''));
+
+  // ---------------------------------------------------------------- players view
+  await page.goto(url);
+  await page.waitForSelector('#chart .bar-row');
+  let b = await bars();
+  const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x))[0];
+  check(n === 332 && await count() === 332, 'the ranking lists 332 players');
+  check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 10, 'the podium shows three leaders and the chart ten bars');
+  check(b[0].name === top(PLAYERS, 'm').n, 'matches are led by ' + top(PLAYERS, 'm').n);
+  check(await page.$$eval('#chart .flag svg', e => e.length) === 10, 'the chart shows a flag for every player');
+  check(await page.evaluate(() => window.PLAYERS.every(p => window.FLAGS[p.c])), 'every country in the data has a flag');
 
   // position filter
-  const lines = await page.evaluate(() => ['A', 'M', 'D', 'G'].map(c => [c, window.PLAYERS.filter(p => p.pc.includes(c)).length]));
-  for (const [pos, n] of lines) {
+  for (const pos of ['A', 'M', 'D', 'G']) {
     await page.click('#pos button[data-pos="' + pos + '"]');
-    check(await count() === n && n > 0, 'position ' + pos + ' shows ' + n + ' players');
+    b = await bars();
+    const want = PLAYERS.filter(p => p.p === pos).length;
+    check(await count() === want && want > 0 && b.every(x => x.pos === pos), 'position ' + pos + ' shows its ' + want + ' players');
   }
   await page.click('#pos button[data-pos="all"]');
 
-  // era filter: every row must overlap the decade
+  // era filter
   await page.click('#eras button[data-era="1990"]');
-  r = await rows();
-  const years = await page.$$eval('#rows tr .sub', els => els.map(e => e.textContent.match(/(\d{4})–(\d{4})/).slice(1).map(Number)));
-  check(r.length > 50 && years.every(y => y[0] <= 1999 && y[1] >= 1990), 'the 1990s filter keeps only players who played in the 1990s (' + r.length + ')');
+  b = await bars();
+  const n90 = PLAYERS.filter(p => p.e.includes(1990)).length;
+  check(await count() === n90 && b.every(x => byId.get(x.id).e.includes(1990)), 'the 1990s filter keeps only players who played in the 1990s (' + n90 + ')');
   await page.click('#eras button[data-era="1980"]');
-  check(await count() > r.length, 'adding the 1980s widens the list (' + r.length + ' -> ' + await count() + ')');
+  const n8090 = PLAYERS.filter(p => p.e.includes(1980) || p.e.includes(1990)).length;
+  check(await count() === n8090 && n8090 > n90, 'adding the 1980s widens the list (' + n90 + ' -> ' + n8090 + ')');
   await page.click('#eras button[data-era="all"]');
 
-  // search
+  // search: clubs, players, countries
+  const textHits = q => PLAYERS.filter(p => key(p.n + ' ' + p.cl.join(' ')).includes(key(q))).length;
   await page.fill('#q', 'arsenal');
-  check(await count() > 3 && await count() < 30, 'search by club works (' + await count() + ' for "arsenal")');
+  check(await count() === textHits('arsenal') && await count() > 3, 'search by club works (' + await count() + ' for "arsenal")');
+  await page.fill('#q', 'Russia');
+  b = await bars();
+  const rus = PLAYERS.filter(p => p.c === 'RUS');
+  check((await page.inputValue('#country')) === 'RUS' && await count() === rus.length && b.every(x => byId.get(x.id).c === 'RUS'), 'typing "Russia" filters to the ' + rus.length + ' Russian players, not to clubs with "Borussia" in the name');
+  await page.fill('#q', 'Germany');
+  b = await bars();
+  const ger = PLAYERS.filter(p => p.c === 'GER');
+  check((await page.inputValue('#country')) === 'GER' && await count() === ger.length && b.every(x => byId.get(x.id).c === 'GER'), 'typing "Germany" filters to the ' + ger.length + ' German players');
+  await page.fill('#q', 'por');
+  b = await bars();
+  check((await page.inputValue('#country')) === 'all' && await count() === textHits('por') && await count() > rus.length && b.some(x => byId.get(x.id).c !== 'POR'), 'a query that is also the start of a club name ("por" → Porto) searches the text instead of a country (' + await count() + ' players)');
+  await page.fill('#q', 'portu');
+  const sug = await page.$$eval('#sug button', els => els.map(e => e.textContent));
+  check(sug.some(t => /Portugal/.test(t)) && sug.some(t => !/Country/.test(t)), 'the suggestions offer both the country and the players for an ambiguous query (' + sug.length + ' suggestions)');
   await page.click('#qclear');
+  check(await count() === 332 && (await page.inputValue('#q')) === '', 'clearing the search restores the full list');
 
-  // sorting by every statistic: descending by default, missing values last, ascending on a second click
+  // every statistic ranks correctly
+  const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
+  check(statKeys.length === 13, 'there are 13 statistics to rank by');
   for (const k of statKeys) {
     await page.selectOption('#sort', k);
-    const head = await page.$$eval('#head th', ths => ths.map(t => t.className));
-    const idx = head.findIndex(c => /sorted/.test(c));
-    r = await rows();
-    const num = t => (t === '–' ? null : parseFloat(t.replace(/,/g, '').replace(/^[^\d-]+/, '')));
-    const vals = r.map(x => num(x.cells[idx]));
-    const known = vals.filter(v => v !== null);
-    const desc = known.every((v, i) => i === 0 || v <= known[i - 1]);
-    const nullsLast = vals.indexOf(null) === -1 || vals.indexOf(null) >= known.length;
-    await page.click('#head th.sorted button');
-    const asc = await page.$$eval('#rows tr', (trs, i) => trs.map(tr => { const t = tr.children[i].textContent.trim(); return t === '–' ? null : parseFloat(t.replace(/,/g, '').replace(/^[^\d-]+/, '')); }).filter(v => v !== null), idx);
-    const ascOk = asc.every((v, i) => i === 0 || v >= asc[i - 1]);
-    check(desc && nullsLast && ascOk, 'sort by ' + k + ' works both ways (top: ' + r[0].cells[1].split('\n')[0] + ' ' + r[0].cells[idx] + ')');
-    await page.click('#head th.sorted button');
+    b = await bars();
+    const withValue = PLAYERS.filter(p => GET[k](p) != null);
+    const want = top(PLAYERS, k);
+    const desc = b.every((x, i) => i === 0 || x.v <= b[i - 1].v);
+    check(desc && b.length === Math.min(10, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n,
+      'rank by ' + k + ': ' + want.n + ' leads with ' + b[0].v + ' (' + withValue.length + ' players have a value)');
   }
   await page.selectOption('#sort', 'm');
 
-  // player card
-  await page.click('#rows tr[data-id="3"]');
-  await page.waitForSelector('#modal:not([hidden])');
-  check((await page.textContent('#m-name')) === 'Lionel Messi', 'clicking a row opens the player card');
-  check(await page.$$eval('#m-body .tile', e => e.length) >= 10, 'the card shows the statistic tiles');
-  check(await page.$$eval('#m-body .timeline .col', e => e.length) > 15, 'the card shows the year-by-year timeline');
-  check(await page.$$eval('#m-body .trophy', e => e.length) > 10, 'the card shows the trophy cabinet');
+  // ---------------------------------------------------------------- player card
+  const messi = PLAYERS.find(p => p.n === 'Lionel Messi');
+  await open(messi.id);
+  check((await page.textContent('#m-name')) === 'Lionel Messi', 'a deep link opens the player card');
+  check((await page.textContent('#m-meta .pos')) === 'Attacker', 'the card heading shows one position line, without a sub-position');
+  check(await page.$$eval('#m-body .tile', e => e.length) >= 10, 'the card shows the statistic tiles (' + await page.$$eval('#m-body .tile', e => e.length) + ')');
+  check(await page.$$eval('#m-body .spell', e => e.length) === messi.sp.length + (messi.ns ? 1 : 0), 'the career axis shows every club spell and the national team (' + messi.sp.length + ' + 1)');
+  check(await page.$$eval('#m-body .posbar i', e => e.length) === messi.pp.length, 'the card shows the share of matches per position (' + messi.pp.map(x => x[0] + ' ' + x[1] + '%').join(', ') + ')');
+  check(await page.$$eval('#m-body .timeline .col', e => e.length) === messi.yr.length, 'the card shows the year-by-year timeline (' + messi.yr.length + ' years)');
+  const tr = await page.$$eval('#m-body .trophy', els => els.map(e => ({ btn: e.tagName === 'BUTTON', n: e.querySelector('span').textContent })));
+  const withRows = messi.tr.filter(t => t[3] && t[3].length).length;
+  check(tr.length === messi.tr.length && tr.filter(t => t.btn).length === withRows, 'the trophy cabinet lists every title, with the years for ' + withRows + ' of ' + messi.tr.length);
+  await page.click('#m-body button.trophy');
+  const first = await page.$eval('#m-body button.trophy', e => ({ open: e.getAttribute('aria-expanded'), years: e.nextElementSibling.querySelectorAll('span').length, hidden: e.nextElementSibling.hidden }));
+  check(first.open === 'true' && !first.hidden && first.years > 0, 'clicking a title shows the years it was won (' + first.years + ')');
+  check(await page.$$eval('#m-body .note', e => e.length) >= 1, 'the card explains where its match-list figures come from');
   check(await page.$eval('#m-wiki', a => a.href) === 'https://en.wikipedia.org/wiki/Lionel_Messi', 'the card links to the Wikipedia article');
   check(/transfermarkt\.com\/-\/profil\/spieler\/28003$/.test(await page.$eval('#m-tm', a => a.href)), 'the card links to the Transfermarkt profile');
   await page.keyboard.press('ArrowRight');
@@ -87,23 +143,41 @@ const check = (ok, what) => { if (!ok) failures.push(what); console.log((ok ? 'o
   await page.keyboard.press('Escape');
   check(await page.$eval('#modal', m => m.hidden), 'Escape closes the card');
 
+  // the other kinds of card
+  const noData = PLAYERS.find(p => p.tm == null), noTitles = PLAYERS.find(p => !p.tr || !p.tr.length), thin = PLAYERS.find(p => p.tm != null && p.tm < 0.6 * p.m);
+  const league = PLAYERS.find(p => p.sc === 'league' || p.sc === 'box'), noTime = PLAYERS.find(p => !p.yr || p.yr.length < 2);
+  const clubTime = PLAYERS.find(p => p.yrk === 'club' && p.yr && p.yr.length > 1);
+  check(noData == null, 'every player has match-list data');
+  await open(noTitles.id);
+  check(await page.$$eval('#m-body .trophy', e => e.length) === 0 && (await page.textContent('#m-body')).includes('No senior titles'), noTitles.n + ': a card without titles says so');
+  await open(thin.id);
+  check((await page.textContent('#m-body')).includes('% of the career matches'), thin.n + ': a card with a thin match list says what share of the career it holds');
+  await open(league.id);
+  check((await page.textContent('#m-body')).includes('infobox totals'), league.n + ': a card without a complete career table says that matches and goals are the infobox totals');
+  await open(noTime.id);
+  check(await page.$$eval('#m-body .timeline', e => e.length) === 0, noTime.n + ': a card without a year-by-year table leaves the chart out');
+  if (clubTime) {
+    await open(clubTime.id);
+    check((await page.textContent('#m-body')).includes('Club matches and goals by season'), clubTime.n + ': a club-only timeline is labelled as such');
+  }
+
   // compare from a card, and the random button
-  await page.click('#rows tr[data-id="3"]');
-  await page.waitForSelector('#modal:not([hidden])');
+  await open(messi.id);
   await page.click('#m-compare');
   check(await page.$eval('#view-compare', v => !v.hidden) && (await page.inputValue('#pickA')) === 'Lionel Messi' && (await page.inputValue('#pickB')).length > 0, '"Compare with…" opens the comparison with this player and a rival');
   await page.click('#random');
   check(await page.$eval('#modal', m => !m.hidden) && (await page.textContent('#m-name')).length > 1, 'the random button opens a player card');
   await page.keyboard.press('Escape');
 
-  // deep link
+  // deep link with filters
   await page.goto(url + '#tab=players&pos=G&era=2000&sort=cs');
-  await page.waitForSelector('#rows tr');
-  r = await rows();
-  const gk = await page.$$eval('#rows tr', trs => trs.every(tr => tr.querySelector('.nm .pos').textContent === 'G'));
-  check(r.length > 10 && r.length < 42 && gk && (await page.textContent('#rows tr .nm')).includes('Buffon'), 'a deep link restores position, era and sort (' + r.length + ' goalkeepers, leader ' + (await page.textContent('#rows tr .nm')).split('\n')[0] + ')');
+  await page.waitForSelector('#chart .bar-row');
+  b = await bars();
+  const gk = top(PLAYERS.filter(p => p.p === 'G' && p.e.includes(2000)), 'cs');
+  check(b.length > 5 && b.every(x => x.pos === 'G') && b[0].name === gk.n && (await page.inputValue('#sort')) === 'cs' && (await page.getAttribute('#pos button.on', 'data-pos')) === 'G',
+    'a deep link restores position, era and ranking (' + b.length + ' goalkeepers shown, leader ' + b[0].name + ')');
 
-  // compare
+  // ---------------------------------------------------------------- compare
   await page.goto(url + '#tab=compare');
   await page.click('#pickA');
   await page.fill('#pickA', 'zidane');
@@ -115,27 +189,37 @@ const check = (ok, what) => { if (!ok) failures.push(what); console.log((ok ? 'o
   check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && await page.$('.radar') !== null, 'the comparison shows every statistic and a radar chart');
   await page.click('#swap');
   check((await page.textContent('.cmp-side.a h3')) === 'Paolo Maldini', 'swap works');
+  await page.click('#randompair');
+  check((await page.textContent('.cmp-side.a h3')) !== (await page.textContent('.cmp-side.b h3')), 'a random matchup picks two different players');
 
-  // quiz
+  // ---------------------------------------------------------------- quiz
   await page.goto(url + '#tab=quiz');
   await page.waitForSelector('#quiz-clues li');
   check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button', e => e.length) === 4, 'the quiz shows three clues and four answers');
+  check(await page.$$eval('#quiz-clues svg', e => e.length) === 0, 'the quiz never shows a flag among the clues');
   await page.keyboard.press('1');
   check((await page.textContent('#quiz-result')).length > 10, 'answering shows a result');
+  for (const k of ['2', '3', '4']) { if (await page.$('#quiz-next')) break; await page.keyboard.press(k); }   // a wrong answer only adds a clue
+  check(await page.$('#quiz-next') !== null && (await page.$$eval('#quiz-answers button:disabled', e => e.length)) === 4, 'the question ends once the player is named or the clues run out');
+  await page.keyboard.press('Enter');
+  check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button:disabled', e => e.length) === 0, 'Enter moves on to the next question');
 
-  // about
+  // ---------------------------------------------------------------- how it works
   await page.goto(url + '#tab=about');
-  check(await page.$$eval('#coverage li', e => e.length) === 6 && await page.$$eval('#srcs .card', e => e.length) === 5, 'the how-it-works page lists the coverage notes and the sources');
+  check(await page.$$eval('#coverage li', e => e.length) === 7 && await page.$$eval('#srcs .card', e => e.length) === PLAYER_META.sources.length + 1, 'the how-it-works page lists the coverage notes and the sources');
 
-  // phone
+  // ---------------------------------------------------------------- phone
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url + '#tab=players&sort=g');
-  await page.waitForSelector('#rows tr');
-  const vis = await page.$$eval('#rows tr:first-child td', tds => tds.filter(td => td.offsetParent !== null).length);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check(vis === 3 && overflow <= 0, 'on a phone the table shows the player and the sorted statistic only, without sideways scroll (cells ' + vis + ', overflow ' + overflow + ')');
-  await page.click('#rows tr');
+  await page.waitForSelector('#chart .bar-row');
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(overflow <= 0, 'the ranking fits a phone screen without sideways scroll (overflow ' + overflow + ')');
+  await page.click('#chart .bar-row');
   check(await page.$eval('#sheet', s => s.getBoundingClientRect().width <= 390), 'the player card fits a phone screen');
+  await page.keyboard.press('Escape');
+  await page.goto(url + '#tab=about');
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(overflow <= 0, 'the how-it-works page fits a phone screen (overflow ' + overflow + ')');
 
   check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   check(external.length === 0, 'no requests to other servers' + (external.length ? ': ' + external.join(' | ') : ''));
