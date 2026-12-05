@@ -1,12 +1,12 @@
 # Football Stats
 
-A single-file website of football player statistics. Filter 332 players by position, by the decades they played in and by country, sort them by any of 13 statistics, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
+A single-file website of football player statistics. Rank 332 players by any of 13 statistics, filter them by position, decade and country, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
 
 **Open `index.html` in a browser.** The data, the styles and the code are all inside that one file, so it works offline and needs no server.
 
 ## What you can do
 
-- **Sort by** matches, goals, assists, hat-tricks, scoring streak, tackles won, Ballons d'Or, individual awards, team trophies, clean sheets, minutes, penalties or penalty accuracy. Click a column header or use the *Sort by* list; click again to flip the order. The table lists everyone who matches the filters, and the podium and the top ten show the leaders of the chosen statistic.
+- **Rank by** matches, goals, assists, hat-tricks, scoring streak, tackles won, Ballons d'Or, individual awards, team trophies, clean sheets, minutes, penalties or penalty accuracy. The page shows the top 25 of the chosen statistic and a podium for the three leaders; players with the same value share a rank. Any other player is one search away, or one click on *Random player*.
 - **Filter** by position (attacker, midfielder, defender, goalkeeper), by the decades a player played in (1940s to 2020s, any combination), by country, and by a search on the name, the clubs or the country. Typing a country name — "Russia", "Portugal", "USA" — filters to that country instead of matching clubs with the letters in their name.
 - **Open a player** for every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move through the ranking.
 - **Compare** any two players with a bar per statistic and a radar chart.

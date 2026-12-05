@@ -38,7 +38,6 @@ const n = PLAYERS.length;
     id: +e.dataset.id, name: e.querySelector('.nm').textContent.trim().replace(/\s+[AMDG]$/, ''), pos: e.querySelector('.pos').textContent.trim(),
     v: parseFloat(e.querySelector('.v').textContent.replace(/,/g, ''))
   })));
-  const rows = () => page.$$eval('#rows tr', trs => trs.map(tr => ({ id: +tr.dataset.id, cells: Array.from(tr.children).map(td => td.textContent.trim()) })));
   const open = async id => { await page.goto(url + '#player=' + id); await page.waitForSelector('#modal:not([hidden])'); };
 
   // ---------------------------------------------------------------- the data itself
@@ -62,11 +61,10 @@ const n = PLAYERS.length;
   let b = await bars();
   const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x))[0];
   check(n === 332 && await count() === 332, 'the ranking lists 332 players');
-  check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 10, 'the podium shows three leaders and the chart ten bars');
+  check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 25, 'the podium shows three leaders and the list the top 25');
+  check(await page.$$eval('#rows, #table, .tablecard', e => e.length) === 0, 'there is no table of all players');
   check(b[0].name === top(PLAYERS, 'm').n, 'matches are led by ' + top(PLAYERS, 'm').n);
-  check(await page.$$eval('#chart .flag svg', e => e.length) === 10, 'the chart shows a flag for every player');
-  let r = await rows();
-  check(r.length === 332 && r[0].cells[1].includes('Peter Shilton') && (await page.$$eval('#rows .flag', e => e.length)) === 332, 'the table lists every player with a flag');
+  check(await page.$$eval('#chart .flag svg', e => e.length) === 25, 'the list shows a flag for every player');
   check(await page.evaluate(() => window.PLAYERS.every(p => window.FLAGS[p.c])), 'every country in the data has a flag');
 
   // position filter
@@ -77,6 +75,25 @@ const n = PLAYERS.length;
     check(await count() === want && want > 0 && b.every(x => x.pos === pos), 'position ' + pos + ' shows its ' + want + ' players');
   }
   await page.click('#pos button[data-pos="all"]');
+  const rivaldo = PLAYERS.find(p => p.n === 'Rivaldo'), matthaus = PLAYERS.find(p => p.n === 'Lothar Matthäus');
+  await page.selectOption('#sort', 'g');
+  await page.click('#pos button[data-pos="M"]');
+  b = await bars();
+  const mGoals = PLAYERS.filter(p => p.p === 'M').sort((x, y) => y.g - x.g || x.n.localeCompare(y.n)).slice(0, 25).map(p => p.id);
+  check(!b.some(x => x.id === rivaldo.id) && b.map(x => x.id).join() === mGoals.join(), 'midfielders ranked by goals do not include Rivaldo, who is an attacker');
+  await page.click('#pos button[data-pos="D"]');
+  b = await bars();
+  const dGoals = PLAYERS.filter(p => p.p === 'D').sort((x, y) => y.g - x.g || x.n.localeCompare(y.n)).slice(0, 25).map(p => p.id);
+  check(!b.some(x => x.id === matthaus.id) && b.map(x => x.id).join() === dGoals.join(), 'defenders ranked by goals do not include Lothar Matthäus, who is a midfielder');
+  await page.click('#pos button[data-pos="all"]');
+  await page.selectOption('#sort', 'm');
+
+  // every country of the FIFA top 30 (November 2026) has a player, and the country list is in alphabetical order
+  const top30 = ['Spain', 'Argentina', 'France', 'England', 'Portugal', 'Brazil', 'Morocco', 'Belgium', 'Netherlands', 'Colombia', 'Germany', 'Switzerland', 'Mexico', 'Italy', 'Croatia', 'United States', 'Japan', 'Senegal', 'Norway', 'Uruguay', 'Denmark', 'Austria', 'Iran', 'Ecuador', 'Canada', 'Egypt', 'Australia', 'Ivory Coast', 'Nigeria', 'South Korea'];
+  const names = await page.$$eval('#country option', os => os.map(o => o.textContent.replace(/ \(\d+\)$/, '')).slice(1));
+  const sorted = names.slice().sort((x, y) => x.localeCompare(y));
+  check(top30.every(n => names.includes(n)) && names.includes('Russia') && names.join() === sorted.join() && names.indexOf('Germany') < names.indexOf('Ghana'),
+    'all ' + top30.length + ' top-ranked countries have a player, and the country list is alphabetical (' + names.length + ' countries, Germany at ' + (names.indexOf('Germany') + 1) + ')');
 
   // era filter
   await page.click('#eras button[data-era="1990"]');
@@ -118,7 +135,6 @@ const n = PLAYERS.length;
   check(await count() === 332 && (await page.inputValue('#q')) === '' && (await page.isHidden('#sug')), 'clearing the search restores the full list');
 
   // every statistic ranks correctly
-  const messi = PLAYERS.find(p => p.n === 'Lionel Messi');
   const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
   check(statKeys.length === 13, 'there are 13 statistics to rank by');
   for (const k of statKeys) {
@@ -127,38 +143,15 @@ const n = PLAYERS.length;
     const withValue = PLAYERS.filter(p => GET[k](p) != null);
     const want = top(PLAYERS, k);
     const desc = b.every((x, i) => i === 0 || x.v <= b[i - 1].v);
-    check(desc && b.length === Math.min(10, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n,
+    const ranks = await page.$$eval('#chart .rk', els => els.map(e => +e.textContent));
+    const ties = b.every((x, i) => i === 0 || (x.v === b[i - 1].v ? ranks[i] === ranks[i - 1] : ranks[i] === i + 1));
+    check(desc && b.length === Math.min(25, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n && ties,
       'rank by ' + k + ': ' + want.n + ' leads with ' + b[0].v + ' (' + withValue.length + ' players have a value)');
-    // the table: largest first, missing values at the bottom, smallest first on a second click
-    const idx = await page.$$eval('#head th', ths => ths.findIndex(t => /sorted/.test(t.className)));
-    r = await rows();
-    const num = t => (t === '–' ? null : parseFloat(t.replace(/,/g, '').replace(/[^\d.-]+/g, '')));
-    let vals = r.map(x => num(x.cells[idx])), known = vals.filter(v => v !== null);
-    const tableDesc = known.every((v, i) => i === 0 || v <= known[i - 1]) && (vals.indexOf(null) === -1 || vals.indexOf(null) >= known.length);
-    await page.click('#head th.sorted button');
-    vals = (await rows()).map(x => num(x.cells[idx])); known = vals.filter(v => v !== null);
-    const tableAsc = known.every((v, i) => i === 0 || v >= known[i - 1]) && (vals.indexOf(null) === -1 || vals.indexOf(null) >= known.length);
-    await page.click('#head th.sorted button');
-    check(tableDesc && tableAsc && r.length === 332, 'the table sorts by ' + k + ' both ways with missing values at the bottom');
   }
-  // the column chooser
-  const heads = () => page.$$eval('#head th', ths => ths.length);
-  const before = await heads();
-  await page.click('.cols summary');
-  await page.uncheck('#cols input[data-col="pen"]');
-  const sorted = await page.inputValue('#sort');
-  check(await heads() === before - 1 && (await page.isDisabled('#cols input[data-col="' + sorted + '"]')), 'the column chooser hides a column and keeps the sorted one (' + sorted + ')');
-  await page.check('#cols input[data-col="pen"]');
-  check(await heads() === before && /cols=/.test(await page.evaluate(() => location.hash)), 'the column chooser shows it again and the address keeps the choice');
-  // a row opens the card
-  await page.click('#rows tr[data-id="' + messi.id + '"]');
-  await page.waitForSelector('#modal:not([hidden])');
-  check((await page.textContent('#m-name')) === 'Lionel Messi', 'clicking a row opens the player card');
-  await page.keyboard.press('Escape');
-  check(await page.$eval('#modal', m => m.hidden) && (await page.evaluate(() => document.activeElement && document.activeElement.dataset.id)) === String(messi.id), 'closing the card returns the focus to the row');
   await page.selectOption('#sort', 'm');
 
   // ---------------------------------------------------------------- player card
+  const messi = PLAYERS.find(p => p.n === 'Lionel Messi');
   await open(messi.id);
   check((await page.textContent('#m-name')) === 'Lionel Messi', 'a deep link opens the player card');
   check((await page.textContent('#m-meta .pos')) === 'Attacker', 'the card heading shows one position line, without a sub-position');
@@ -179,6 +172,11 @@ const n = PLAYERS.length;
   check((await page.textContent('#m-name')) !== 'Lionel Messi' && /player=\d+/.test(await page.evaluate(() => location.hash)), 'arrow keys move to the next player and the address follows');
   await page.keyboard.press('Escape');
   check(await page.$eval('#modal', m => m.hidden), 'Escape closes the card');
+
+  const alisson = PLAYERS.find(p => p.n === 'Alisson');
+  await open(alisson.id);
+  const alissonText = (await page.textContent('#m-body')).replace(/,/g, '');
+  check(alissonText.includes(String(alisson.m)) && !alissonText.includes(String(alisson.tm)) && (await page.textContent('#m-body .tile .v')) === '599', 'Alisson shows one matches figure on the card (' + alisson.m + '), not a second one from the match list (' + alisson.tm + ')');
 
   // the other kinds of card
   const noData = PLAYERS.find(p => p.tm == null), noTitles = PLAYERS.find(p => !p.tr || !p.tr.length), thin = PLAYERS.find(p => p.tm != null && p.tm < 0.6 * p.m);
@@ -223,7 +221,8 @@ const n = PLAYERS.length;
   await page.fill('#pickB', 'maldini');
   await page.click('#sugB button');
   check((await page.textContent('.cmp-side.a h3')) === 'Zinédine Zidane' && (await page.textContent('.cmp-side.b h3')) === 'Paolo Maldini', 'the compare tab picks two players');
-  check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && await page.$('.radar') !== null, 'the comparison shows every statistic and a radar chart');
+  const axes = await page.$$eval('.radar .rl', els => els.map(e => e.textContent));
+  check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && axes.length === 6 && axes.includes('Penalties scored') && !axes.includes('Tackles won'), 'the comparison shows every statistic and a radar chart with penalties scored instead of tackles won');
   await page.click('#swap');
   check((await page.textContent('.cmp-side.a h3')) === 'Paolo Maldini', 'swap works');
   await page.click('#randompair');
@@ -250,8 +249,7 @@ const n = PLAYERS.length;
   await page.goto(url + '#tab=players&sort=g');
   await page.waitForSelector('#chart .bar-row');
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  const vis = await page.$$eval('#rows tr:first-child td', tds => tds.filter(td => td.offsetParent !== null).length);
-  check(overflow <= 0 && vis === 3, 'on a phone the table shows the player and the sorted statistic only, without sideways scroll (cells ' + vis + ', overflow ' + overflow + ')');
+  check(overflow <= 0 && (await page.$$eval('#chart .bar-row', e => e.length)) === 25, 'the top 25 fits a phone screen without sideways scroll (overflow ' + overflow + ')');
   await page.click('#chart .bar-row');
   check(await page.$eval('#sheet', s => s.getBoundingClientRect().width <= 390), 'the player card fits a phone screen');
   await page.keyboard.press('Escape');
