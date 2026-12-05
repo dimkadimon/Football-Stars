@@ -1,8 +1,8 @@
-# Football Stats
+# Football Stars
 
 A single-file website of football player statistics. Rank 332 players by any of 13 statistics, filter them by position, decade and country, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
 
-**Live site: <https://dimkadimon.github.io/Football-Stats/>**
+**Live site: <https://dimkadimon.github.io/Football-Stars/>**
 
 **Or open `index.html` in a browser.** The data, the styles and the code are all inside that one file, so it works offline and needs no server.
 

@@ -61,6 +61,7 @@ const n = PLAYERS.length;
   let b = await bars();
   const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x))[0];
   check(n === 332 && await count() === 332, 'the ranking lists 332 players');
+  check((await page.title()).startsWith('Football Stars') && (await page.textContent('.brand')).trim() === 'Football Stars' && (await page.textContent('.foot')).trim().startsWith('Football Stars'), 'the site is called Football Stars');
   check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 25, 'the podium shows three leaders and the list the top 25');
   check(await page.$$eval('#rows, #table, .tablecard', e => e.length) === 0, 'there is no table of all players');
   check(b[0].name === top(PLAYERS, 'm').n, 'matches are led by ' + top(PLAYERS, 'm').n);
@@ -156,7 +157,8 @@ const n = PLAYERS.length;
   check((await page.textContent('#m-name')) === 'Lionel Messi', 'a deep link opens the player card');
   check((await page.textContent('#m-meta .pos')) === 'Attacker', 'the card heading shows one position line, without a sub-position');
   check(await page.$$eval('#m-body .tile', e => e.length) >= 10, 'the card shows the statistic tiles (' + await page.$$eval('#m-body .tile', e => e.length) + ')');
-  check(await page.$$eval('#m-body .spell', e => e.length) === messi.sp.length + (messi.ns ? 1 : 0), 'the career axis shows every club spell and the national team (' + messi.sp.length + ' + 1)');
+  const career = await page.$$eval('#m-body .legend.sp span', els => els.map(e => e.textContent.trim()));
+  check(career.length === messi.sp.length + (messi.ns ? 1 : 0) && career.every(t => /\d{4}/.test(t)) && (await page.$$eval('#m-body .spells, #m-body .spell', e => e.length)) === 0, 'the card lists every club and the national team with the years played, and no bars (' + career.length + ' rows)');
   check(await page.$$eval('#m-body .posbar i', e => e.length) === messi.pp.length, 'the card shows the share of matches per position (' + messi.pp.map(x => x[0] + ' ' + x[1] + '%').join(', ') + ')');
   check(await page.$$eval('#m-body .timeline .col', e => e.length) === messi.yr.length, 'the card shows the year-by-year timeline (' + messi.yr.length + ' years)');
   const tr = await page.$$eval('#m-body .trophy', els => els.map(e => ({ btn: e.tagName === 'BUTTON', n: e.querySelector('span').textContent })));
@@ -203,6 +205,15 @@ const n = PLAYERS.length;
   await page.click('#random');
   check(await page.$eval('#modal', m => !m.hidden) && (await page.textContent('#m-name')).length > 1, 'the random button opens a player card');
   await page.keyboard.press('Escape');
+  // random: 60 picks in a row with a filter on a small country must all differ and not all be from that country
+  await page.goto(url);
+  await page.waitForSelector('#chart .bar-row');
+  await page.selectOption('#country', 'URU');
+  const picks = [];
+  for (let i = 0; i < 60; i++) { await page.click('#random'); picks.push(await page.textContent('#m-name')); await page.keyboard.press('Escape'); }
+  const gaps = picks.map((n, i) => { for (let j = i + 1; j < picks.length; j++) if (picks[j] === n) return j - i; return Infinity; });
+  check(Math.min(...gaps) > 40 && picks.some(n => !PLAYERS.find(p => p.n === n).cl.join(' ').includes('Uruguay')), 'the random button never repeats a player within 40 picks and ignores the filters (' + new Set(picks).size + ' different players in 60 picks)');
+  await page.selectOption('#country', 'all');
 
   // deep link with filters
   await page.goto(url + '#tab=players&pos=G&era=2000&sort=cs');
@@ -225,6 +236,17 @@ const n = PLAYERS.length;
   check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && axes.length === 6 && axes.includes('Penalties scored') && !axes.includes('Tackles won'), 'the comparison shows every statistic and a radar chart with penalties scored instead of tackles won');
   await page.click('#swap');
   check((await page.textContent('.cmp-side.a h3')) === 'Paolo Maldini', 'swap works');
+  // copy link: the browser copies it, and when it refuses, the link is shown selected
+  const copy = async setup => {
+    await page.evaluate(setup);
+    await page.click('#copycmp');
+    await page.waitForTimeout(250);
+    return page.evaluate(() => ({ msg: document.querySelector('#copy-msg').textContent, link: (document.querySelector('#copy-link') || {}).value || null, href: location.href }));
+  };
+  const copied = await copy(() => { document.execCommand = () => true; });
+  check(copied.msg === 'Link copied' && copied.link === null, 'Copy link reports that the link was copied');
+  const refused = await copy(() => { document.execCommand = () => false; Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); });
+  check(refused.link === refused.href && /Copy the link/.test(refused.msg), 'when the browser refuses to copy, the link is shown in a box to copy by hand');
   await page.click('#randompair');
   check((await page.textContent('.cmp-side.a h3')) !== (await page.textContent('.cmp-side.b h3')), 'a random matchup picks two different players');
 
@@ -237,6 +259,13 @@ const n = PLAYERS.length;
   check((await page.textContent('#quiz-result')).length > 10, 'answering shows a result');
   for (const k of ['2', '3', '4']) { if (await page.$('#quiz-next')) break; await page.keyboard.press(k); }   // a wrong answer only adds a clue
   check(await page.$('#quiz-next') !== null && (await page.$$eval('#quiz-answers button:disabled', e => e.length)) === 4, 'the question ends once the player is named or the clues run out');
+  const nextBtn = await page.evaluate(() => {
+    const b = document.querySelector('#quiz-next'), k = b.querySelector('kbd'), r = b.getBoundingClientRect(), t = document.querySelector('#quiz-result .res').getBoundingClientRect();
+    const kb = getComputedStyle(k), bb = getComputedStyle(b);
+    const lum = c => { const [r, g, bl] = c.match(/\d+/g).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+    return { ownRow: r.top >= t.bottom, height: Math.round(r.height), btnContrast: (Math.max(lum(bb.color), lum(bb.backgroundColor)) + 0.05) / (Math.min(lum(bb.color), lum(bb.backgroundColor)) + 0.05), keyContrast: (Math.max(lum(kb.color), lum(kb.backgroundColor)) + 0.05) / (Math.min(lum(kb.color), lum(kb.backgroundColor)) + 0.05) };
+  });
+  check(nextBtn.ownRow && nextBtn.height >= 44 && nextBtn.btnContrast >= 7 && nextBtn.keyContrast >= 4.5, 'the Next question button is on its own row and clearly visible (contrast ' + nextBtn.btnContrast.toFixed(1) + ':1, key ' + nextBtn.keyContrast.toFixed(1) + ':1)');
   await page.keyboard.press('Enter');
   check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button:disabled', e => e.length) === 0, 'Enter moves on to the next question');
 

@@ -1,4 +1,4 @@
-/* Football Stats — application code. No dependencies, no network. */
+/* Football Stars — application code. No dependencies, no network. */
 'use strict';
 (function () {
 
@@ -247,7 +247,14 @@ function buildControls() {
   $('#empty-reset').addEventListener('click', reset);
   $('#podium').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openPlayer(+b.dataset.id); });
   $('#chart').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openPlayer(+b.dataset.id); });
-  $('#random').addEventListener('click', () => { const list = filtered(); const pool = list.length ? list : PLAYERS; openPlayer(pool[Math.floor(Math.random() * pool.length)].id); });
+  // any player at all, whatever the filters say, and never one of the last 40 that were opened this way
+  const recent = [];
+  $('#random').addEventListener('click', () => {
+    const pool = PLAYERS.filter(p => !recent.includes(p.id));
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    recent.push(pick.id); if (recent.length > 40) recent.shift();
+    openPlayer(pick.id);
+  });
 }
 
 function syncControls() {
@@ -312,27 +319,15 @@ function tile(label, value, detail, hl) {
 }
 const posTag = p => '<span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span>';
 
-// the clubs and the national team on one time axis; spells that overlap (loans, a mid-season move) get their own lane
+// the clubs and the national team, with the years each was played
 function careerHtml(p) {
-  const y0 = p.y[0], y1 = p.y[1], span = Math.max(1, y1 - y0 + 1);
+  const y0 = p.y[0], y1 = p.y[1];
   const items = p.sp.map(x => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false }));
   if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true });
-  const lanes = [];
-  items.filter(it => !it.nat).sort((a, b) => a.from - b.from || (b.to - b.from) - (a.to - a.from)).forEach(it => {
-    let lane = lanes.find(l => l[l.length - 1].to <= it.from);
-    if (!lane) lanes.push(lane = []);
-    it.lane = lanes.indexOf(lane); lane.push(it);
-  });
-  items.filter(it => it.nat).forEach(it => { lanes.push([it]); it.lane = lanes.length - 1; });
-  const LH = 26;
-  let html = '<h3>Career <span class="h3sub">· clubs and country on one time axis</span></h3><div class="spells" style="height:' + lanes.length * LH + 'px">';
-  items.forEach(it => {
-    html += '<div class="spell' + (it.nat ? ' nat' : it.loan ? ' loan' : '') + '" style="left:' + (100 * (it.from - y0) / span).toFixed(2) + '%;width:' + (100 * (it.to - it.from + 1) / span).toFixed(2) + '%;top:' + it.lane * LH + 'px" title="' + esc(it.name + ', ' + (it.from === it.to ? it.from : it.from + '–' + it.to)) + '"><span>' + (it.nat ? flag(p.c) + ' ' : '') + esc(it.name) + '</span></div>';
-  });
-  html += '</div><div class="axis"><span>' + y0 + '</span><span>' + y1 + '</span></div>' +
-    '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + (it.from === it.to ? it.from : it.from + '–' + it.to) + (it.loan ? ' (loan)' : '') + '</span>').join('') + '</div>' +
+  const years = it => (it.from === it.to ? String(it.from) : it.from + '–' + it.to);
+  return '<h3>Career <span class="h3sub">· clubs and country, with the years played</span></h3>' +
+    '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + '</span>').join('') + '</div>' +
     '<div class="tags">' + p.e.map(d => '<span class="tag dec">' + d + 's</span>').join('') + '</div>';
-  return html;
 }
 
 function openPlayer(id, fromHash) {
@@ -577,10 +572,26 @@ function setupCompare() {
     const b = same[Math.floor(Math.random() * same.length)];
     state.cmp = [a.id, b.id]; renderCompare(); writeHash();
   });
+  const copyText = text => {
+    // the older way first: it runs inside the click itself, which every browser accepts
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (ok) return Promise.resolve(true);
+    if (!navigator.clipboard || !navigator.clipboard.writeText) return Promise.resolve(false);
+    return Promise.race([navigator.clipboard.writeText(text).then(() => true, () => false), new Promise(resolve => setTimeout(() => resolve(false), 1500))]);
+  };
   $('#copycmp').addEventListener('click', () => {
-    const done = () => { $('#copy-msg').textContent = 'Link copied'; setTimeout(() => { $('#copy-msg').textContent = ''; }, 2000); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, () => { $('#copy-msg').textContent = location.href; });
-    else { $('#copy-msg').textContent = location.href; }
+    const msg = $('#copy-msg'), text = location.href;
+    copyText(text).then(ok => {
+      if (ok) { msg.textContent = 'Link copied'; setTimeout(() => { if (msg.textContent === 'Link copied') msg.textContent = ''; }, 2000); return; }
+      // the browser refused: show the link, selected, so that it can be copied by hand
+      msg.innerHTML = 'Copy the link: <input id="copy-link" readonly value="' + esc(text) + '" aria-label="Link to this comparison">';
+      const input = $('#copy-link'); input.focus(); input.select();
+    });
   });
   $('#cmp').addEventListener('click', e => { const b = e.target.closest('button.name'); if (b) openPlayer(+b.dataset.id); });
 }
@@ -643,14 +654,14 @@ function renderQuiz() {
   $('#quiz-clues').innerHTML = q.clues.slice(0, q.shown).map(c => '<li>' + c + '</li>').join('');
   $('#quiz-answers').innerHTML = q.options.map((o, i) =>
     '<button type="button" class="btn answer' + (q.tried.includes(i) ? ' wrong' : '') + (q.over && o.id === q.p.id ? ' right' : '') + '" data-i="' + i + '"' + (q.over || q.tried.includes(i) ? ' disabled' : '') + '><kbd>' + (i + 1) + '</kbd> ' + esc(o.n) + '</button>').join('');
-  let res = '';
+  let res = '', next = '';
   if (q.over) {
     const p = q.p;
     const head = q.points ? '<span class="ok">Correct</span> — <b>' + esc(p.n) + '</b>, +' + q.points + (q.points === 1 ? ' point' : ' points') : '<span class="bad">Not this time</span> — it was <b>' + esc(p.n) + '</b>';
-    res = head + ' · ' + nf(p.m) + ' matches, ' + nf(p.g) + ' goals' + (p.bd ? ', ' + p.bd + '× Ballon d\'Or' : '') + ' · ' + flagName(p) + ', ' + p.y[0] + '–' + p.y[1] +
-      ' <button type="button" class="btn primary" id="quiz-next" style="margin-left:8px">Next question <kbd>Enter</kbd></button>';
+    res = head + ' · ' + nf(p.m) + ' matches, ' + nf(p.g) + ' goals' + (p.bd ? ', ' + p.bd + '× Ballon d\'Or' : '') + ' · ' + flagName(p) + ', ' + p.y[0] + '–' + p.y[1];
+    next = '<button type="button" class="btn primary" id="quiz-next">Next question <kbd>Enter</kbd></button>';
   } else if (q.tried.length) res = 'Not quite — one more clue.';
-  $('#quiz-result').innerHTML = res;
+  $('#quiz-result').innerHTML = (res ? '<div class="res">' + res + '</div>' : '') + next;
 }
 
 function setupQuiz() {

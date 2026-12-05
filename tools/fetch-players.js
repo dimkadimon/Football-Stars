@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const LIST = require('./players-list.js');
 
-const UA = 'FootballStatsBuild/1.0 (https://github.com/dimkadimon/Football-Stats; one-off dataset build)';
+const UA = 'FootballStarsBuild/1.0 (https://github.com/dimkadimon/Football-Stars; one-off dataset build)';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function api(host, params) {

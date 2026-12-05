@@ -1,4 +1,4 @@
-/* Football Stats — one stylesheet, no external resources */
+/* Football Stars — one stylesheet, no external resources */
 :root {
   --bg: #06110c;
   --bg2: #0a1a12;
@@ -175,11 +175,6 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .posbar i { display: block; height: 100%; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
 .legend span b { color: var(--text); }
-.spells { position: relative; margin-top: 2px; }
-.spell { position: absolute; height: 22px; border-radius: 6px; background: var(--card2); border: 1px solid var(--line2); overflow: hidden; display: flex; align-items: center; padding: 0 7px; font-size: 11.5px; font-weight: 650; white-space: nowrap; min-width: 4px; }
-.spell span { overflow: hidden; text-overflow: ellipsis; }
-.spell.loan { border-style: dashed; color: var(--muted); }
-.spell.nat { background: rgba(198, 244, 50, .14); border-color: rgba(198, 244, 50, .5); color: var(--accent); }
 .legend.sp span { display: inline-flex; align-items: center; gap: 5px; }
 .legend.sp i { width: 10px; height: 10px; border-radius: 3px; background: var(--card2); border: 1px solid var(--line2); flex: none; }
 .legend.sp .loan i { border-style: dashed; }
@@ -246,10 +241,14 @@ button.trophy:hover { border-color: var(--accent2); }
 .answer.wrong { border-color: rgba(255, 107, 107, .6); color: #ff9c9c; text-decoration: line-through; }
 .answer.right { border-color: var(--accent); background: rgba(198, 244, 50, .16); color: var(--accent); }
 .answer:disabled { cursor: default; }
-.quiz-result { margin-top: 14px; min-height: 44px; font-size: 15px; color: #d3e2d8; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.quiz-result { margin-top: 14px; min-height: 44px; font-size: 15px; color: #d3e2d8; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.quiz-result #quiz-next { padding: 12px 20px; font-size: 16px; font-weight: 800; border-radius: 12px; box-shadow: 0 0 0 4px rgba(198, 244, 50, .2); }
+.quiz-result #quiz-next kbd { background: #0b1a10; color: var(--accent); border-color: transparent; font-weight: 750; }
 .quiz-result .ok { color: var(--accent); font-weight: 800; }
 .quiz-result .bad { color: #ff9c9c; font-weight: 800; }
-.quiz-result kbd { background: rgba(0, 0, 0, .25); border: 1px solid rgba(0, 0, 0, .25); border-radius: 6px; padding: 0 6px; font-size: 12px; }
+.quiz-result kbd { border-radius: 6px; padding: 1px 7px; font-size: 12px; }
+#copy-msg { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#copy-link { background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 9px; font-size: 13px; min-width: 240px; max-width: 100%; color: var(--text); }
 
 /* ---------- how it works ---------- */
 .about { padding: 26px 0 50px; max-width: 900px; }
@@ -296,6 +295,7 @@ button.trophy:hover { border-color: var(--accent2); }
   .avatar.lg { width: 48px; height: 48px; font-size: 17px; }
   .sheet .head h2 { font-size: 21px; }
   .answers { grid-template-columns: 1fr; }
+  .quiz-result #quiz-next { width: 100%; justify-content: center; }
   .filters .sortbox { width: auto; }
   .filters .sortbox select { flex: 1 1 auto; }
   .compare-pick, .cmp-head { grid-template-columns: 1fr; }
