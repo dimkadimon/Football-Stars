@@ -21,7 +21,7 @@ const key = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLo
 const GET = {
   m: p => p.m, g: p => p.g, a: p => p.a, h: p => p.h, ls: p => p.ls, bd: p => p.bd,
   ind: p => (p.it == null ? null : p.it + p.ts), tt: p => p.tt, cs: p => p.cs, min: p => p.min, pen: p => p.pen,
-  pacc: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null)
+  pacc: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null), mv: p => p.mv
 };
 const n = PLAYERS.length;
 
@@ -36,7 +36,7 @@ const n = PLAYERS.length;
   const count = async () => +(await page.textContent('#count')).match(/\d+/)[0];
   const bars = () => page.$$eval('#chart .bar-row', els => els.map(e => ({
     id: +e.dataset.id, name: e.querySelector('.nm').textContent.trim().replace(/\s+[AMDG]$/, ''), pos: e.querySelector('.pos').textContent.trim(),
-    v: parseFloat(e.querySelector('.v').textContent.replace(/,/g, ''))
+    v: (t => { const s = t.replace(/,/g, '').trim(), m = /^€?\s*([\d.]+)([mk])?/i.exec(s); return m ? parseFloat(m[1]) * (m[2] ? (m[2].toLowerCase() === 'm' ? 1e6 : 1e3) : 1) : parseFloat(s); })(e.querySelector('.v').textContent)
   })));
   const open = async id => { await page.goto(url + '#player=' + id); await page.waitForSelector('#modal:not([hidden])'); };
 
@@ -59,7 +59,7 @@ const n = PLAYERS.length;
   await page.goto(url);
   await page.waitForSelector('#chart .bar-row');
   let b = await bars();
-  const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x))[0];
+  const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x) || x.n.localeCompare(y.n))[0];
   check(n > 0 && await count() === n, 'the ranking lists all ' + n + ' players');
   check((await page.title()).startsWith('Football Stars') && (await page.textContent('.brand')).trim() === 'Football Stars' && (await page.textContent('.foot')).trim().startsWith('Football Stars'), 'the site is called Football Stars');
   check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 25, 'the podium shows three leaders and the list the top 25');
@@ -161,7 +161,7 @@ const n = PLAYERS.length;
 
   // every statistic ranks correctly
   const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
-  check(statKeys.length === 12 && !statKeys.includes('tw'), 'there are 12 statistics to rank by, and tackles won is not one of them');
+  check(statKeys.length === 13 && statKeys.includes('mv') && !statKeys.includes('tw'), 'there are 13 statistics to rank by, market value is one of them and tackles won is not');
   for (const k of statKeys) {
     await page.selectOption('#sort', k);
     b = await bars();
@@ -170,9 +170,23 @@ const n = PLAYERS.length;
     const desc = b.every((x, i) => i === 0 || x.v <= b[i - 1].v);
     const ranks = await page.$$eval('#chart .rk', els => els.map(e => +e.textContent));
     const ties = b.every((x, i) => i === 0 || (x.v === b[i - 1].v ? ranks[i] === ranks[i - 1] : ranks[i] === i + 1));
-    check(desc && b.every(x => x.v > 0) && b.length === Math.min(25, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n && ties,
-      'rank by ' + k + ': ' + want.n + ' leads with ' + b[0].v + ' (' + withValue.length + ' players have a value)');
+    const lead = (await page.textContent('#chart .bar-row .v')).trim();
+    check(desc && b.every(x => x.v > 0) && b.length === Math.min(25, withValue.length) && GET[k](byId.get(b[0].id)) === GET[k](want) && b[0].name === want.n && ties,
+      'rank by ' + k + ': ' + want.n + ' leads with ' + lead + ' (' + withValue.length + ' players have a value)');
   }
+  // market value: the ranking, the tile on the card with the date the figure was set, and nothing for a player without a value
+  const valuable = PLAYERS.filter(p => p.mv > 0).sort((x, y) => y.mv - x.mv || x.n.localeCompare(y.n));
+  const noValue = PLAYERS.find(p => p.mv == null);
+  await page.selectOption('#sort', 'mv');
+  b = await bars();
+  const topValue = (await page.textContent('#chart .bar-row .v')).trim();
+  check(valuable.length > 100 && b.length === Math.min(25, valuable.length) && b[0].name === valuable[0].n && /^€\d/.test(topValue), 'the market value ranking shows the ' + b.length + ' most valuable players, ' + valuable[0].n + ' first (' + topValue + ')');
+  await open(valuable[0].id);
+  const mvTile = await page.$$eval('#m-body .tile', els => { const t = els.find(e => /^Market value/.test(e.textContent)); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; });
+  check(/^Market value\s*€/.test(mvTile) && /Transfermarkt, \d{1,2} [A-Z][a-z]{2} \d{4}/.test(mvTile), valuable[0].n + ': the card shows the market value and the date it was set (' + mvTile + ')');
+  await open(noValue.id);
+  check(!(await page.textContent('#m-body')).includes('Market value'), noValue.n + ': a player without a market value has no such tile');
+  await page.keyboard.press('Escape');
   await page.selectOption('#sort', 'm');
   // zero is not a result: goalkeepers with no goals are left out, and a ranking with no values at all says so
   await page.click('#pos button[data-pos="G"]');
@@ -247,25 +261,22 @@ const n = PLAYERS.length;
     check((await page.textContent('#m-body')).includes('Club matches and goals by season'), clubTime.n + ': a club-only timeline is labelled as such');
   }
 
-  // the club and the national team a player still plays for are marked on the time axis and named under the name
+  // the club a player is still at is marked on the time axis and named under the name; nothing is said about the national team
   const nowYear = Math.max(...PLAYERS.flatMap(p => p.sp.map(x => x[2])));
   const nowSpell = p => { let best = -1; p.sp.forEach((x, i) => { if (x[2] === nowYear && (best < 0 || x[1] >= p.sp[best][1])) best = i; }); return best; };
   const stillClub = p => { const i = nowSpell(p); return i < 0 ? null : p.sp[i][0].replace(/^→\s*/, ''); };
-  const stillNation = p => (p.ns && p.ns[2] === nowYear ? p.cn : null);
-  const withBoth = PLAYERS.filter(p => stillClub(p) && stillNation(p)), withClub = PLAYERS.filter(p => stillClub(p) && !stillNation(p));
-  const withNation = PLAYERS.filter(p => !stillClub(p) && stillNation(p)), withNone = PLAYERS.filter(p => !stillClub(p) && !stillNation(p));
-  const nowSample = withBoth.slice(0, 30).concat(withClub.slice(0, 30), withNation.slice(0, 10), withNone.slice(0, 30));
+  const withClub = PLAYERS.filter(stillClub), withNone = PLAYERS.filter(p => !stillClub(p));
+  const nowSample = withClub.slice(0, 40).concat(withNone.slice(0, 30));
   const nowBad = [];
   for (const p of nowSample) {
     await open(p.id);
     const tags = await page.$$eval('#m-body .legend.sp .now', els => els.map(e => ({ nat: e.classList.contains('nat'), text: e.textContent.replace(/\s+/g, ' ').trim() })));
     const meta = (await page.$('#m-meta .nowclub')) ? (await page.textContent('#m-meta .nowclub')).replace(/\s+/g, ' ').trim() : '';
-    const club = stillClub(p), nation = stillNation(p);
-    const okClub = club ? tags.some(t => !t.nat && t.text.startsWith(club + ' ') && /\bnow\b/i.test(t.text)) && meta.startsWith('Now at ' + club) : !tags.some(t => !t.nat) && !/Now at/.test(meta);
-    const okNation = nation ? tags.some(t => t.nat && t.text.startsWith(nation + ' ') && /\bnow\b/i.test(t.text)) && meta.includes('playing for ' + nation) : !tags.some(t => t.nat) && !/playing for/.test(meta);
-    if (!okClub || !okNation || tags.length !== (club ? 1 : 0) + (nation ? 1 : 0)) nowBad.push(p.n + ' [' + tags.map(t => t.text).join(' | ') + '] [' + meta + ']');
+    const club = stillClub(p);
+    const okClub = club ? tags.length === 1 && !tags[0].nat && tags[0].text.startsWith(club + ' ') && /\bnow\b/i.test(tags[0].text) && meta === 'Now at ' + club : tags.length === 0 && meta === '';
+    if (!okClub || /playing for|still play/i.test(await page.textContent('#m-meta'))) nowBad.push(p.n + ' [' + tags.map(t => t.text).join(' | ') + '] [' + meta + ']');
   }
-  check(nowBad.length === 0 && withBoth.length > 0 && nowSample.length >= 60, 'the club and the national team a player still plays for are marked on the time axis and named under the name (' + withBoth.length + ' players with both, ' + withClub.length + ' with a club only, ' + withNation.length + ' with a country only, ' + withNone.length + ' with neither; ' + nowSample.length + ' cards checked)' + (nowBad.length ? ' — ' + nowBad.slice(0, 5).join('; ') : ''));
+  check(nowBad.length === 0 && withClub.length > 0 && nowSample.length >= 60, 'the club a player is still at is marked on the time axis and named under the name, and the card says nothing about the national team (' + withClub.length + ' players with a club, ' + withNone.length + ' without; ' + nowSample.length + ' cards checked)' + (nowBad.length ? ' — ' + nowBad.slice(0, 5).join('; ') : ''));
 
   // compare from a card, and the random button
   await open(messi.id);
@@ -284,20 +295,22 @@ const n = PLAYERS.length;
   check(Math.min(...gaps) > 40 && picks.some(n => !PLAYERS.find(p => p.n === n).cl.join(' ').includes('Uruguay')), 'the random button never repeats a player within 40 picks and ignores the filters (' + new Set(picks).size + ' different players in 60 picks)');
   await page.selectOption('#country', 'all');
 
-  // Previous and Next on a card opened with the random button go to other random players
+  // a card opened with the random button has one button, Random, and it goes to another random player
   await page.click('#random');
   const nav = [await page.textContent('#m-name')];
-  for (const b of ['#m-next', '#m-prev', '#m-next', '#m-next', '#m-prev']) { await page.click(b); nav.push(await page.textContent('#m-name')); }
-  check(new Set(nav).size === nav.length && (await page.textContent('#m-next')) === 'Random →' && (await page.textContent('#m-prev')) === '← Random' && !(await page.isDisabled('#m-prev')) && !(await page.isDisabled('#m-next')), 'on a random card Previous and Next go to other random players (' + new Set(nav).size + ' different players in ' + nav.length + ' steps)');
+  for (const b of ['#m-next', '#m-next', '#m-next', '#m-next', '#m-next']) { await page.click(b); nav.push(await page.textContent('#m-name')); }
+  check(new Set(nav).size === nav.length && (await page.textContent('#m-next')) === 'Random →' && await page.isVisible('#m-next') && await page.isHidden('#m-prev'), 'on a random card there is one button, Random, and it goes to another random player (' + new Set(nav).size + ' different players in ' + nav.length + ' steps)');
   await page.keyboard.press('ArrowRight');
   const afterKey = await page.textContent('#m-name');
-  check(afterKey !== nav[nav.length - 1], 'the arrow keys do the same on a random card');
+  await page.keyboard.press('ArrowLeft');
+  const afterLeft = await page.textContent('#m-name');
+  check(afterKey !== nav[nav.length - 1] && afterLeft !== afterKey, 'both arrow keys do the same on a random card');
   await page.keyboard.press('Escape');
   const listFirst = (await bars())[0].name;
   await page.click('#chart .bar-row');
   const opened = await page.textContent('#m-name');
   await page.click('#m-next');
-  check(opened === listFirst && (await page.textContent('#m-next')) === 'Next →' && (await page.textContent('#m-name')) === (await bars())[1].name, 'a card opened from the list steps through the list again');
+  check(opened === listFirst && (await page.textContent('#m-next')) === 'Next →' && await page.isVisible('#m-prev') && (await page.textContent('#m-name')) === (await bars())[1].name, 'a card opened from the list shows Previous and Next again and steps through the list');
   await page.keyboard.press('Escape');
 
   // deep link with filters
@@ -434,7 +447,7 @@ const n = PLAYERS.length;
 
   // ---------------------------------------------------------------- how it works
   await page.goto(url + '#tab=about');
-  check(await page.$$eval('#coverage li', e => e.length) === 6 && await page.$$eval('#srcs .card', e => e.length) === PLAYER_META.sources.length + 1, 'the how-it-works page lists the coverage notes and the sources');
+  check(await page.$$eval('#coverage li', e => e.length) === 7 && await page.$$eval('#srcs .card', e => e.length) === PLAYER_META.sources.length + 1, 'the how-it-works page lists the coverage notes and the sources');
   check(!(await page.content()).includes('ackle') && !(await page.content()).includes('"tw"'), 'the word "tackle" and the tackles data are nowhere in the page');
 
   // ---------------------------------------------------------------- phone

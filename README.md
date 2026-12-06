@@ -1,6 +1,6 @@
 # Football Stars
 
-A single-file website of football player statistics. Rank 520 players by any of 12 statistics, filter them by position, decade and country, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
+A single-file website of football player statistics. Rank 520 players by any of 13 statistics, filter them by position, decade and country, open a player for the career timeline and the trophy cabinet, put any two players side by side, and guess a player from five clues.
 
 **Live site: <https://dimkadimon.github.io/Football-Stars/>**
 
@@ -8,9 +8,9 @@ A single-file website of football player statistics. Rank 520 players by any of 
 
 ## What you can do
 
-- **Sort by** matches, goals, assists, hat-tricks, scoring streak, Ballons d'Or, individual awards, team trophies, clean sheets, minutes, penalties or penalty accuracy. The page shows the top 25 of the chosen statistic and a podium for the three leaders; players with the same value share a rank. Any other player is one search away, or one click on *Random player*.
+- **Sort by** matches, goals, assists, hat-tricks, scoring streak, Ballons d'Or, individual awards, team trophies, clean sheets, minutes, penalties, penalty accuracy or market value. The page shows the top 25 of the chosen statistic and a podium for the three leaders; players with the same value share a rank. Any other player is one search away, or one click on *Random player*.
 - **Filter** by position (attacker, midfielder, defender, goalkeeper), by the decades a player played in (1940s to 2020s, any combination), by country, and by a search on the name, the clubs or the country; a search lists everyone who ever played for a club, in the suggestions and in the ranking. Typing a country name — "Russia", "Portugal", "USA" — filters to that country instead of matching clubs with the letters in their name.
-- **Open a player** for every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The club the player is at now, and the national team if the player is still playing for it, are marked with a NOW tag and named under the player's name. The arrow keys move through the ranking.
+- **Open a player** for every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The club the player is at now is marked with a NOW tag and named under the player's name. The arrow keys move through the ranking.
 - **Compare** any two players with a bar per statistic and a radar chart.
 - **Quiz**: five clues, four names, up to three points. The first clue is the position and the era; the others change from question to question (one club and the years there, a trophy and the year it was won, a season, the career numbers).
 - The address bar always reflects the filters, the ranking and the open player, so a link shows exactly what you were looking at.
@@ -26,6 +26,7 @@ The *How it works* page of the site explains the filters, defines every statisti
 | Assists, hat-tricks, scoring streak, clean sheets, penalties, minutes | Transfermarkt match logs | Counted in the matches of the player's match list. The lists are complete for recent players and thin for older ones; the card says how much of the career the list holds. |
 | Positions | Transfermarkt match logs | The position recorded in each match. Every player is filed under one position — the one they are known for — and the card shows the split between the detailed positions. |
 | Ballon d'Or, individual awards, top-scorer awards, team trophies | Transfermarkt titles pages | Youth titles, second-tier titles and Olympic medals are left out. Each title lists the years it was won. |
+| Market value | Transfermarkt | The figure on the player's profile on the day the data was downloaded, with the date it was last set. A snapshot, not a history; players the site lists without a value (most retired players) are left out. |
 | Identifiers, birth dates, citizenships | Wikidata | |
 
 ## Rebuilding

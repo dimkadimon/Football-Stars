@@ -3,9 +3,9 @@
 //
 //   node tools/fetch-players.js <dir>            everything
 //   node tools/fetch-players.js <dir> wiki       Wikipedia articles and Wikidata ids
-//   node tools/fetch-players.js <dir> tm         Transfermarkt match lists and title lists (needs Playwright)
+//   node tools/fetch-players.js <dir> tm         Transfermarkt match lists, title lists and market values (needs Playwright)
 //
-// <dir> receives wiki.json and tm/<id>.json.
+// <dir> receives wiki.json and tm/<id>.json (the match list, the title list and the market value).
 const fs = require('fs');
 const path = require('path');
 const LIST = require('./players-list.js');
@@ -103,6 +103,19 @@ async function fetchTm(dir, only) {
       for (let i = 0; i < 150 && !games; i++) await page.waitForTimeout(200);
       page.off('response', onResp);
       if (!games || !games.data || !Array.isArray(games.data.performance)) throw new Error('no match list');
+      // the market value, and the date it was last set, are in the header of the same page
+      let market = {};
+      for (let i = 0; i < 4 && !market.text; i++) {
+        try {
+          market = await page.evaluate(() => {
+            const el = document.querySelector('.data-header__market-value-wrapper');
+            if (!el) return {};
+            const u = el.querySelector('.data-header__last-update');
+            return { text: el.textContent.replace(u ? u.textContent : '', '').replace(/\s+/g, ' ').trim(), update: u ? u.textContent.trim() : '' };
+          });
+        } catch (e) { /* the page reloads itself once */ }
+        if (!market.text) await page.waitForTimeout(250);
+      }
       // 2. the titles: one heading with a count per title or award, each followed by its table
       await page.goto('https://www.transfermarkt.com/-/erfolge/spieler/' + job.id, { waitUntil: 'domcontentloaded', timeout: 90000 });
       // each title is a heading with its count, followed by a table of the seasons and the team
@@ -121,7 +134,7 @@ async function fetchTm(dir, only) {
       }
       if (!titles) throw new Error('no title list');
       const name = await page.evaluate(() => { const h = document.querySelector('h1'); return h ? (h.innerText || '').replace(/\s+/g, ' ').trim() : ''; });
-      fs.writeFileSync(file, JSON.stringify({ id: job.id, title: job.title, name, games: games.data.performance, titles }));
+      fs.writeFileSync(file, JSON.stringify({ id: job.id, title: job.title, name, games: games.data.performance, titles, value: market.text || null, valueDate: market.update || null }));
     } catch (e) { failed.push(job.title + ' (' + job.id + '): ' + e.message.slice(0, 80)); }
     done++;
     if (done % 20 === 0 || done === list.length) console.log('Transfermarkt: ' + done + ' of ' + list.length + (failed.length ? ', ' + failed.length + ' failed' : ''));

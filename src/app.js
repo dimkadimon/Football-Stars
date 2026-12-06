@@ -61,10 +61,13 @@ const STATS = [
   { k: 'cs', label: 'Clean sheets', long: 'Clean sheets', unitLabel: 'clean sheets', get: p => p.cs },
   { k: 'min', label: 'Minutes', long: 'Minutes played', unitLabel: 'minutes', get: p => p.min },
   { k: 'pen', label: 'Penalties', long: 'Penalties scored', unitLabel: 'penalties', get: p => p.pen },
-  { k: 'pacc', label: 'Penalty accuracy', long: 'Penalty accuracy (20+ scored)', unitLabel: 'per cent', get: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null) }
+  { k: 'pacc', label: 'Penalty accuracy', long: 'Penalty accuracy (20+ scored)', unitLabel: 'per cent', get: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null) },
+  { k: 'mv', label: 'Market value', long: 'Market value', unitLabel: '', get: p => p.mv }
 ];
 const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
-const fmtStat = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)) + (s.unit ? ' ' + s.unit : ''));
+// euros as Transfermarkt shows them: €220m, €1.8m, €100k
+const fmtMoney = v => (v == null ? '–' : '€' + (v >= 1e6 ? (v / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'm' : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(v)));
+const fmtStat = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : s.k === 'mv' ? fmtMoney(v) : (s.dec ? v.toFixed(s.dec) : nf(v)) + (s.unit ? ' ' + s.unit : ''));
 const penAcc = p => (p.pen != null && p.patt ? 100 * p.pen / p.patt : null);
 
 const KEEP_UPPER = new Set(['UEFA', 'FIFA', 'CONMEBOL', 'CONCACAF', 'AFC', 'OFC', 'MLS', 'NASL', 'MVP', 'VDV', 'TM', 'U15', 'U17', 'U19', 'U20', 'U21', 'FA', 'DFL', 'CAF', 'ISL', 'II', 'III', 'DDR', 'UAE', 'GCC', 'US', 'AUF', 'CAFA', 'KNVB', 'UI']);
@@ -335,32 +338,21 @@ function currentSpell(p) {
   return best;
 }
 const nowClub = p => { const i = currentSpell(p); return i < 0 ? null : p.sp[i][0].replace(/^→\s*/, ''); };
-// still playing for the national team: the national-team spell runs to the latest year in the data
-const nowNation = p => (p.ns && p.ns[2] === NOW_YEAR ? p.cn : null);
-// what the card says under the name about the teams the player still plays for
-function nowLine(p) {
-  const club = nowClub(p), nation = nowNation(p), parts = [];
-  if (club) parts.push('Now at <b>' + esc(club) + '</b>');
-  if (nation) parts.push('still playing for <b>' + esc(nation) + '</b>');
-  if (!parts.length) return '';
-  const text = parts.join(' · ');
-  return '<span class="nowclub">' + text.charAt(0).toUpperCase() + text.slice(1) + '</span>';
-}
 
 // the clubs and the national team, with the years each was played
 function careerHtml(p) {
   const y0 = p.y[0], y1 = p.y[1];
   const now = currentSpell(p);
   const items = p.sp.map((x, i) => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false, now: i === now }));
-  if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true, now: p.ns[2] === NOW_YEAR });
+  if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true });
   const years = it => yearsOf(it.from, it.to);
   return '<h3>Career <span class="h3sub">· clubs and country, with the years played</span></h3>' +
     '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + (it.now ? ' now' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + (it.now ? ' <em>now</em>' : '') + '</span>').join('') + '</div>' +
     '<div class="tags">' + p.e.map(d => '<span class="tag dec">' + d + 's</span>').join('') + '</div>';
 }
 
-// A card opened with "Random player" keeps going to random players with Previous and Next. Any other way of
-// opening a card (a row, a suggestion, a link) goes back to stepping through the list on the page.
+// A card opened with "Random player" shows a single Random button, which goes to another random player.
+// Any other way of opening a card (a row, a suggestion, a link) goes back to Previous and Next through the list.
 let navRandom = false;
 const recent = [];
 function randomPlayer() {
@@ -382,7 +374,7 @@ function openPlayer(id, fromHash, keepNav) {
   $('#m-avatar').textContent = initials(p.n);
   $('#m-avatar').style.setProperty('--c', c);
   $('#m-name').textContent = p.n;
-  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + nowLine(p);
+  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + (nowClub(p) ? '<span class="nowclub">Now at <b>' + esc(nowClub(p)) + '</b></span>' : '');
   $('#m-wiki').href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'));
   $('#m-tm').href = 'https://www.transfermarkt.com/-/profil/spieler/' + encodeURIComponent(p.t);
 
@@ -399,6 +391,7 @@ function openPlayer(id, fromHash, keepNav) {
   if (p.cs != null) tiles.push(tile('Clean sheets', nf(p.cs), '60+ minutes, no goal conceded', s.k === 'cs'));
   if (p.pen != null) tiles.push(tile('Penalties', nf(p.pen), p.patt ? 'of ' + nf(p.patt) + ' · ' + penAcc(p).toFixed(1) + '% scored' : 'scored', s.k === 'pen' || s.k === 'pacc'));
   if (p.min != null) tiles.push(tile('Minutes', nf(p.min), 'about ' + nf(Math.round(p.min / 90)) + ' full matches', s.k === 'min'));
+  if (p.mv != null) tiles.push(tile('Market value', fmtMoney(p.mv), p.mvd ? 'Transfermarkt, ' + niceDate(p.mvd) : 'Transfermarkt', s.k === 'mv'));
 
   let notes = '';
   const cover = hasData(p) && p.m ? Math.round(100 * p.tm / p.m) : 0;
@@ -452,13 +445,15 @@ function openPlayer(id, fromHash, keepNav) {
 
 function updateNav() {
   const prev = $('#m-prev'), next = $('#m-next');
-  if (navRandom) {
+  if (navRandom) {                                              // one button is enough: it goes to another random player
+    prev.hidden = true; next.hidden = false;
     prev.disabled = next.disabled = false;
-    prev.textContent = '← Random'; next.textContent = 'Random →';
-    prev.title = next.title = 'Another random player';
-    prev.onclick = next.onclick = randomPlayer;
+    next.textContent = 'Random →';
+    next.title = 'Another random player';
+    prev.onclick = null; next.onclick = randomPlayer;
     return;
   }
+  prev.hidden = next.hidden = false;
   prev.textContent = '← Previous'; next.textContent = 'Next →';
   prev.title = next.title = '';
   const list = filtered();
@@ -843,6 +838,7 @@ function renderAbout() {
     (thin.length ? ': ' + thin.slice(0, 5).map(p => esc(p.n) + ' has ' + pct(p)).join(', ') + (thin.length > 5 ? ' and ' + (thin.length - 5) + ' more' : '') : '') +
     '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.</li>' +
     '<li><b>Penalties</b> are penalty kicks, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
+    '<li><b>Market value</b> is the figure Transfermarkt shows on the player\'s profile, downloaded on ' + niceDate(META.built || '') + '; the card gives the date the figure was last set. It is a snapshot, not a history. Players the site lists without a value — most retired players — are left out of the ranking.</li>' +
     '<li><b>Titles</b> follow Transfermarkt\'s titles page. Youth titles, second-tier titles and Olympic medals are left out. Click a title on the card for the years it was won. A zero can mean “none in the list” rather than “none in the career”.</li>' +
     '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches were split between the detailed positions.</li>' +
     '<li><b>The year-by-year chart</b> is shown for <b>' + (tl.all + tl.club) + '</b> of ' + PLAYERS.length + ' players: for ' + tl.all + ' it has club and national-team matches by year, for ' + tl.club + ' the club seasons only. It is left out when the article\'s season rows do not add up to the total, so that it never contradicts the numbers on the card.</li>';
@@ -858,8 +854,8 @@ function setupKeys() {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (e.key === 'Escape') { if (state.player != null) { closePlayer(); e.preventDefault(); } return; }
     if (state.player != null) {
-      if (e.key === 'ArrowLeft') { $('#m-prev').click(); e.preventDefault(); }
-      else if (e.key === 'ArrowRight') { $('#m-next').click(); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { if (navRandom) randomPlayer(); else $('#m-prev').click(); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { if (navRandom) randomPlayer(); else $('#m-next').click(); e.preventDefault(); }
       return;
     }
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
