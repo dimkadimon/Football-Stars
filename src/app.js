@@ -299,12 +299,12 @@ function renderPlayers() {
   $('#chart-title').textContent = searching ? 'All ' + list.length : 'Top 25';
   let rank = 0, prev = null;
   $('#chart').innerHTML = (searching ? list : leaders.slice(0, 25)).map((p, i) => {
-    const v = s.get(p);
-    if (v !== prev) rank = i + 1;                              // equal values share a rank
-    prev = v;
+    const v = s.get(p), shown = fmtStat(s, v);
+    if (shown !== prev) rank = i + 1;                          // equal values share a rank (as shown: two 97.7% are one rank)
+    prev = shown;
     return '<button type="button" class="bar-row" data-id="' + p.id + '"><span class="rk">' + rank + '</span>' +
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
-      '<span class="track"><i style="width:' + (v > 0 && max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
+      '<span class="track"><i style="width:' + (v > 0 && max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + shown + '</span></button>';
   }).join('');
   const none = list.length === 0, noValues = !none && !searching && leaders.length === 0;
   $('#empty').hidden = !(none || noValues);
@@ -335,13 +335,24 @@ function currentSpell(p) {
   return best;
 }
 const nowClub = p => { const i = currentSpell(p); return i < 0 ? null : p.sp[i][0].replace(/^→\s*/, ''); };
+// still playing for the national team: the national-team spell runs to the latest year in the data
+const nowNation = p => (p.ns && p.ns[2] === NOW_YEAR ? p.cn : null);
+// what the card says under the name about the teams the player still plays for
+function nowLine(p) {
+  const club = nowClub(p), nation = nowNation(p), parts = [];
+  if (club) parts.push('Now at <b>' + esc(club) + '</b>');
+  if (nation) parts.push('still playing for <b>' + esc(nation) + '</b>');
+  if (!parts.length) return '';
+  const text = parts.join(' · ');
+  return '<span class="nowclub">' + text.charAt(0).toUpperCase() + text.slice(1) + '</span>';
+}
 
 // the clubs and the national team, with the years each was played
 function careerHtml(p) {
   const y0 = p.y[0], y1 = p.y[1];
   const now = currentSpell(p);
   const items = p.sp.map((x, i) => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false, now: i === now }));
-  if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true });
+  if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true, now: p.ns[2] === NOW_YEAR });
   const years = it => yearsOf(it.from, it.to);
   return '<h3>Career <span class="h3sub">· clubs and country, with the years played</span></h3>' +
     '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + (it.now ? ' now' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + (it.now ? ' <em>now</em>' : '') + '</span>').join('') + '</div>' +
@@ -371,7 +382,7 @@ function openPlayer(id, fromHash, keepNav) {
   $('#m-avatar').textContent = initials(p.n);
   $('#m-avatar').style.setProperty('--c', c);
   $('#m-name').textContent = p.n;
-  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + (nowClub(p) ? '<span class="nowclub">Now at <b>' + esc(nowClub(p)) + '</b></span>' : '');
+  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + nowLine(p);
   $('#m-wiki').href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'));
   $('#m-tm').href = 'https://www.transfermarkt.com/-/profil/spieler/' + encodeURIComponent(p.t);
 

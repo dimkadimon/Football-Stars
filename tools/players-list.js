@@ -96,5 +96,52 @@ module.exports = [
   // Nigeria
   ['Nwankwo Kanu', 'A'], ['Ademola Lookman', 'A'], ['Mikel John Obi', 'M'],
   // South Korea
-  ['Cha Bum-kun', 'A'], ['Hong Myung-bo', 'D'], ['Kim Min-jae (footballer)', 'D']
+  ['Cha Bum-kun', 'A'], ['Hong Myung-bo', 'D'], ['Kim Min-jae (footballer)', 'D'],
+
+  // ---- added December 2026: two requested players and more famous ones ----
+  // requested
+  ['Ángel Di María', 'M'], ['Enzo Fernández', 'M'],
+  // attackers
+  ['Cole Palmer', 'A'], ['Rodrygo', 'A'], ['Khvicha Kvaratskhelia', 'A'], ['Rafael Leão', 'A'], ['Kaoru Mitoma', 'A'],
+  ['Takefusa Kubo', 'A'], ['Kingsley Coman', 'A'], ['Serge Gnabry', 'A'], ['Marcus Thuram', 'A'], ['Christopher Nkunku', 'A'],
+  ['Cody Gakpo', 'A'], ['Darwin Núñez', 'A'], ['Leroy Sané', 'A'], ['Gabriel Martinelli', 'A'], ['Kai Havertz', 'A'],
+  ['Diogo Jota', 'A'], ['Dušan Vlahović', 'A'], ['Benjamin Šeško', 'A'], ['Serhou Guirassy', 'A'], ['Ollie Watkins', 'A'],
+  ['Nico Williams', 'A'], ['Luis Díaz (footballer, born 1997)', 'A'], ['Michael Olise', 'A'], ['Bradley Barcola', 'A'], ['Randal Kolo Muani', 'A'],
+  ['Kenan Yıldız', 'A'], ['Ritsu Dōan', 'A'], ['Youssef En-Nesyri', 'A'], ['Brahim Díaz', 'A'], ['Ferran Torres', 'A'],
+  ['Memphis Depay', 'A'], ['Richarlison', 'A'], ['Nicolas Jackson', 'A'], ['Santiago Giménez', 'A'], ['Raúl Jiménez', 'A'],
+  ['Hirving Lozano', 'A'], ['Miroslav Klose', 'A'], ['Marco Reus', 'A'], ['Filippo Inzaghi', 'A'], ['Michael Owen', 'A'],
+  ['Marcus Rashford', 'A'], ['Carlos Tevez', 'A'], ['Paulo Dybala', 'A'], ['Edin Džeko', 'A'], ['Alexis Sánchez', 'A'],
+  ['Paolo Guerrero', 'A'], ['Cuauhtémoc Blanco', 'A'], ['David Trezeguet', 'A'], ['Mario Gómez', 'A'], ['Mario Balotelli', 'A'],
+  ['Ciro Immobile', 'A'], ['Goran Pandev', 'A'], ['Dimitar Berbatov', 'A'], ['Robbie Keane', 'A'], ['Mark Hughes', 'A'],
+  ['Ole Gunnar Solskjær', 'A'], ['Alexander Sørloth', 'A'], ['Rasmus Højlund', 'A'], ['Eiður Guðjohnsen', 'A'], ['Andrej Kramarić', 'A'],
+  ['Ivan Perišić', 'A'], ['Marcelo Salas', 'A'], ['Salomón Rondón', 'A'], ['Roque Santa Cruz', 'A'], ['Jamie Vardy', 'A'],
+  ['Jack Grealish', 'A'], ['Raheem Sterling', 'A'], ['Alejandro Garnacho', 'A'], ['Endrick', 'A'], ['Predrag Mijatović', 'A'],
+  ['Sávio (footballer, born 2004)', 'A'],
+  // midfielders
+  ['Vitinha', 'M'], ['João Neves', 'M'], ['Rúben Neves', 'M'], ['Fabián Ruiz', 'M'], ['Dani Olmo', 'M'],
+  ['Bruno Guimarães', 'M'], ['Alexis Mac Allister', 'M'], ['Rodrigo De Paul', 'M'], ['Eduardo Camavinga', 'M'], ['Aurélien Tchouaméni', 'M'],
+  ['Warren Zaïre-Emery', 'M'], ['Kobbie Mainoo', 'M'], ['Eberechi Eze', 'M'], ['James Maddison', 'M'], ['Moisés Caicedo', 'M'],
+  ['Xavi Simons', 'M'], ['Arda Güler', 'M'], ['Leon Goretzka', 'M'], ['Wataru Endo', 'M'], ['Lee Kang-in', 'M'],
+  ['Daichi Kamada', 'M'], ['Wesley Sneijder', 'M'], ['Deco', 'M'], ['Pep Guardiola', 'M'], ['Luis Enrique', 'M'],
+  ['Marco Verratti', 'M'], ['Claude Makélélé', 'M'], ['Robert Pires', 'M'], ['Diego Simeone', 'M'], ['Juan Sebastián Verón', 'M'],
+  ['Miralem Pjanić', 'M'], ['Henrikh Mkhitaryan', 'M'], ['Ivan Rakitić', 'M'], ['Mateo Kovačić', 'M'], ['Arturo Vidal', 'M'],
+  ['Mario Götze', 'M'], ['Freddie Ljungberg', 'M'], ['Jari Litmanen', 'M'], ['Tomáš Rosický', 'M'], ['Marek Hamšík', 'M'],
+  ['Dejan Kulusevski', 'M'], ['Pierre-Emile Højbjerg', 'M'], ['Frenkie de Jong', 'M'], ['Scott McTominay', 'M'], ['Aaron Ramsey', 'M'],
+  ['Dejan Savićević', 'M'], ['Zvonimir Boban', 'M'], ['Robert Prosinečki', 'M'], ['Josip Iličić', 'M'], ['Thiago Almada', 'M'],
+  ['Leandro Paredes', 'M'], ['Exequiel Palacios', 'M'], ['Gavi (footballer)', 'M'], ['Jorginho (footballer, born December 1991)', 'M'],
+  // defenders
+  ['Gabriel Magalhães', 'D'], ['Cristian Romero', 'D'], ['Lisandro Martínez', 'D'], ['Alejandro Balde', 'D'], ['Marc Cucurella', 'D'],
+  ['Pedro Porro', 'D'], ['Dani Carvajal', 'D'], ['Dean Huijsen', 'D'], ['Pau Cubarsí', 'D'], ['Ibrahima Konaté', 'D'],
+  ['Dayot Upamecano', 'D'], ['Jonathan Tah', 'D'], ['Nico Schlotterbeck', 'D'], ['Benjamin Pavard', 'D'], ['Piero Hincapié', 'D'],
+  ['Willian Pacho', 'D'], ['Milos Kerkez', 'D'], ['Riccardo Calafiori', 'D'], ['Giorgio Scalvini', 'D'], ['Destiny Udogie', 'D'],
+  ['Gianluca Mancini', 'D'], ['Alessandro Buongiorno', 'D'], ['César Montes', 'D'], ['Edson Álvarez', 'D'], ['Matthijs de Ligt', 'D'],
+  ['Denzel Dumfries', 'D'], ['Nathan Aké', 'D'], ['Jeremie Frimpong', 'D'], ['Andy Robertson', 'D'], ['Manuel Akanji', 'D'],
+  ['Edmond Tapsoba', 'D'], ['Takehiro Tomiyasu', 'D'], ['Javier Mascherano', 'D'], ['Fernando Hierro', 'D'], ['Sol Campbell', 'D'],
+  ['Kyle Walker', 'D'], ['Harry Maguire', 'D'], ['Andreas Christensen', 'D'], ['João Cancelo', 'D'], ['Nicolás Tagliafico', 'D'],
+  ['Gleison Bremer', 'D'], ['Nuno Mendes (footballer, born 2002)', 'D'], ['Pepe (footballer, born February 1983)', 'D'], ['Danilo (footballer, born July 1991)', 'D'], ['Johan Vásquez (footballer, born 1998)', 'D'],
+  // goalkeepers
+  ['Gregor Kobel', 'G'], ['Diogo Costa', 'G'], ['David Raya', 'G'], ['Jordan Pickford', 'G'], ['Kepa Arrizabalaga', 'G'],
+  ['Anatoliy Trubin', 'G'], ['Andriy Lunin', 'G'], ['Brice Samba', 'G'], ['Lucas Chevalier', 'G'], ['Bart Verbruggen', 'G'],
+  ['Guglielmo Vicario', 'G'], ['Hugo Lloris', 'G'], ['Zion Suzuki', 'G'], ['Mathew Ryan', 'G'], ['Jorge Campos', 'G'],
+  ['Bento (footballer)', 'G'],
 ];

@@ -156,5 +156,35 @@ module.exports = {
   BIH: svg(60, R(0, 0, 60, 40, '#002395') + P('M13 0L43 40H13Z', 'fill="#fecb00"') +
     [[17.5, 3.4], [21.6, 9.4], [25.7, 15.4], [29.8, 21.4], [33.9, 27.4], [38, 33.4]].map(s => C(s[0], s[1], 1.25, '#fff')).join('')),
   // Russia
-  RUS: h3('#fff', '#0039a6', '#d52b1e')
+  RUS: h3('#fff', '#0039a6', '#d52b1e'),
+  // ---- national teams added with the players of December 2026 ----
+  // Georgia: white with the big red cross and four small ones
+  GEO: svg(60, R(0, 0, 60, 40, '#fff') + R(26, 0, 8, 40, '#ff0000') + R(0, 16, 60, 8, '#ff0000') +
+    [[13, 8.5], [47, 8.5], [13, 31.5], [47, 31.5]].map(s => R(s[0] - 1.1, s[1] - 3.6, 2.2, 7.2, '#ff0000') + R(s[0] - 3.6, s[1] - 1.1, 7.2, 2.2, '#ff0000')).join('')),
+  // Guinea
+  GUI: v3('#ce1126', '#fcd116', '#009460'),
+  // Chile: white over red with the blue canton and the white star
+  CHI: svg(60, R(0, 0, 60, 40, '#d52b1e') + R(0, 0, 60, 20, '#fff') + R(0, 0, 20, 20, '#0039a6') + star5(10, 10.3, 5.8, 'fill="#fff"')),
+  // Peru
+  PER: v3('#d91023', '#fff', '#d91023'),
+  // North Macedonia: red with the yellow sun and its eight rays
+  MKD: svg(60, R(0, 0, 60, 40, '#d20000') + R(0, 17.2, 60, 5.6, '#ffe600') + R(27.2, 0, 5.6, 40, '#ffe600') + P('M0 0L60 40M60 0L0 40', 'stroke="#ffe600" stroke-width="4.6"') +
+    C(30, 20, 8.2, '#d20000') + C(30, 20, 6.4, '#ffe600')),
+  // Iceland: blue with a red Nordic cross outlined in white
+  ISL: svg(60, R(0, 0, 60, 40, '#02529c') + R(16.36, 0, 10.91, 40, '#fff') + R(0, 15, 60, 10, '#fff') + R(19.09, 0, 5.45, 40, '#dc1e35') + R(0, 17.5, 60, 5, '#dc1e35')),
+  // Venezuela: yellow, blue, red with an arc of eight white stars
+  VEN: svg(60, R(0, 0, 60, 40, '#cf142b') + R(0, 0, 60, 13.34, '#ffcc00') + R(0, 13.33, 60, 13.34, '#00247d') +
+    [-60, -42.86, -25.71, -8.57, 8.57, 25.71, 42.86, 60].map(a => star5(+(30 + 12 * Math.sin(a * Math.PI / 180)).toFixed(2), +(27 - 12 * Math.cos(a * Math.PI / 180)).toFixed(2), 1.7, 'fill="#fff"')).join('')),
+  // Armenia
+  ARM: h3('#d90012', '#0033a0', '#f2a800'),
+  // Finland: white with the blue Nordic cross
+  FIN: svg(60, R(0, 0, 60, 40, '#fff') + R(11.7, 0, 10, 40, '#003580') + R(0, 14.55, 60, 10.9, '#003580')),
+  // Slovakia: white, blue, red with the red shield and the white double cross
+  SVK: svg(60, R(0, 0, 60, 40, '#0b4ea2') + R(0, 0, 60, 13.34, '#fff') + R(0, 26.66, 60, 13.34, '#ee1c25') +
+    P('M13.5 13h11v8.5q0 5-5.5 7q-5.5-2-5.5-7z', 'fill="#ee1c25"') + P('M19 14.6v11.6M15.4 18h7.2M16.2 21.8h5.6', 'stroke="#fff" stroke-width="1.6" fill="none"')),
+  // Montenegro: red with a gold border and the golden double-headed eagle (simplified)
+  MNE: svg(60, R(0, 0, 60, 40, '#c40308') + P('M2.6 2.6h54.8v34.8H2.6z', 'fill="none" stroke="#d4af37" stroke-width="2.2"') +
+    P('M30 8.5l3.2 3.4 5.8-1.6-1.6 5 3.4 2.6-4.6 1.8 1.2 5.2-4.8-.8L30 29.5l-2.6-5.4-4.8.8 1.2-5.2-4.6-1.8 3.4-2.6-1.6-5 5.8 1.6z', 'fill="#d4af37"') + R(27.3, 17.6, 5.4, 6.2, '#1c3f94')),
+  // Burkina Faso: red over green with the yellow star
+  BFA: svg(60, R(0, 0, 60, 40, '#009e49') + R(0, 0, 60, 20, '#ef2b2d') + star5(30, 20.4, 6.2, 'fill="#fcd116"'))
 };

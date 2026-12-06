@@ -199,6 +199,8 @@ function infobox(text) {
   return best || {};
 }
 const fields = (box, name) => { const re = new RegExp('^' + name + '$'); return Object.keys(box).filter(k => re.test(k)).map(k => box[k][0]); };
+// the values of fields like years1, clubs1, caps1 … keyed by their number, so that a row with a missing field does not shift the rows after it
+const numbered = (box, name) => { const re = new RegExp('^' + name + '(\\d+)$'), out = {}; Object.keys(box).forEach(k => { const m = re.exec(k); if (m) out[+m[1]] = box[k][0]; }); return out; };
 function years(s) {
   const t = clean(s);
   const m = /(\d{4})\s*-\s*(\d{2,4})?/.exec(t);
@@ -307,22 +309,32 @@ function buildPlayer(title, expected, wiki, tm) {
   const problems = [];
   // clubs
   const clubs = [];
-  const yearsF = fields(box, 'years\\d+'), clubsF = fields(box, 'clubs\\d+'), capsF = fields(box, 'caps\\d+'), goalsF = fields(box, 'goals\\d+');
-  for (let i = 0; i < clubsF.length; i++) {
+  const yearsF = numbered(box, 'years'), clubsF = numbered(box, 'clubs'), capsF = numbered(box, 'caps'), goalsF = numbered(box, 'goals');
+  Object.keys(clubsF).map(Number).sort((a, b) => a - b).forEach(i => {
     const y = years(yearsF[i] || ''), name = clean(clubsF[i] || '').replace(/\s*\(loan\)\s*$/i, '');
-    if (!name || !y) continue;
+    if (!name || !y) return;
     clubs.push({ name, from: y[0], to: y[1], apps: firstNum(capsF[i] || '') || 0, goals: firstNum(goalsF[i] || '') || 0 });
-  }
+  });
   // national teams: the senior one only
-  const natYears = fields(box, 'national_?years\\d+'), natTeams = fields(box, 'national_?team\\d+'), natCaps = fields(box, 'national_?caps\\d+'), natGoals = fields(box, 'national_?goals\\d+');
+  const natYears = numbered(box, 'national_?years'), natTeams = numbered(box, 'national_?team'), natCaps = numbered(box, 'national_?caps'), natGoals = numbered(box, 'national_?goals');
   const senior = [];
-  for (let i = 0; i < natTeams.length; i++) {
+  Object.keys(natTeams).map(Number).sort((a, b) => a - b).forEach(i => {
     const name = clean(natTeams[i] || '');
-    if (!name || YOUTH.test(name)) continue;
+    if (!name || YOUTH.test(name)) return;
     senior.push({ name: countryOf(name), caps: firstNum(natCaps[i] || '') || 0, goals: firstNum(natGoals[i] || '') || 0, years: years(natYears[i] || '') });
-  }
+  });
   senior.sort((a, b) => b.caps - a.caps);
   const nat = senior[0] || { name: '', caps: 0, goals: 0, years: null };
+  const t = tm ? tmStats(tm.games) : null;
+  // a row that starts long after everything else in the career has ended is a mistake in the article: leave it out
+  const lastKnown = Math.max(0, ...clubs.map(c => c.to || 0), ...senior.map(s => s.years && s.years[1] ? s.years[1] : 0), t && t.last ? +t.last.slice(0, 4) : 0);
+  for (let i = clubs.length - 1; i >= 0; i--) {
+    const c = clubs[i];
+    if (c.from > lastKnown + 2) {
+      problems.push('the infobox lists ' + c.name + ' from ' + c.from + ', after the career ended in ' + lastKnown + ': the row is left out');
+      clubs.splice(i, 1);
+    }
+  }
   // country: the national team the player represented
   let country = nat.name, code = COUNTRIES[country];
   if (!code) { const alt = (wiki.countries || []).find(c => COUNTRIES[c]); if (alt) { country = alt; code = COUNTRIES[alt]; } }
@@ -350,13 +362,14 @@ function buildPlayer(title, expected, wiki, tm) {
   // years
   const starts = clubs.map(c => c.from).concat(senior.map(s => s.years ? s.years[0] : null)).filter(Boolean);
   const ends = clubs.map(c => c.to).concat(senior.map(s => s.years ? s.years[1] : null)).filter(Boolean);
-  const t = tm ? tmStats(tm.games) : null;
   let from = starts.length ? Math.min(...starts) : (t ? +t.first.slice(0, 4) : 0);
   let to = ends.length ? Math.max(...ends) : (t ? +t.last.slice(0, 4) : 0);
   if (t && t.last) to = Math.max(to, +t.last.slice(0, 4));
   const openEnded = clubs.some(c => c.to === null) || senior.some(s => s.years && s.years[1] === null);
   if (openEnded) to = Math.max(to, t && t.last ? +t.last.slice(0, 4) : CURRENT_YEAR);
   if (!to || to > CURRENT_YEAR) to = t && t.last ? +t.last.slice(0, 4) : CURRENT_YEAR;
+  // a spell the article leaves open and that starts later than the last year on record ends in the year it starts
+  clubs.concat(senior.map(s => s.years ? { from: s.years[0], to: s.years[1] } : null).filter(Boolean)).forEach(c => { if (c.to === null && c.from > to) to = Math.min(c.from, CURRENT_YEAR); });
   if (!from || from > to) { from = t && t.first ? +t.first.slice(0, 4) : to; problems.push('no career years'); }
   const decades = [];
   for (let d = Math.floor(from / 10) * 10; d <= to; d += 10) decades.push(d);

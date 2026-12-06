@@ -60,7 +60,7 @@ const n = PLAYERS.length;
   await page.waitForSelector('#chart .bar-row');
   let b = await bars();
   const top = (list, k) => list.filter(p => GET[k](p) != null).sort((x, y) => GET[k](y) - GET[k](x))[0];
-  check(n === 332 && await count() === 332, 'the ranking lists 332 players');
+  check(n > 0 && await count() === n, 'the ranking lists all ' + n + ' players');
   check((await page.title()).startsWith('Football Stars') && (await page.textContent('.brand')).trim() === 'Football Stars' && (await page.textContent('.foot')).trim().startsWith('Football Stars'), 'the site is called Football Stars');
   check(await page.$$eval('#podium .pod', e => e.length) === 3 && b.length === 25, 'the podium shows three leaders and the list the top 25');
   check(await page.$$eval('#rows, #table, .tablecard', e => e.length) === 0, 'there is no table of all players');
@@ -133,7 +133,7 @@ const n = PLAYERS.length;
   });
   check(box.under && box.fits && box.stacked && box.height > 40 * box.n && box.flags.length > 0 && box.flags.every(w => w > 5 && w <= 30), 'the suggestion list opens under the search box with one row per suggestion and a small flag');
   await page.click('#qclear');
-  check(await count() === 332 && (await page.inputValue('#q')) === '' && (await page.isHidden('#sug')), 'clearing the search restores the full list');
+  check(await count() === n && (await page.inputValue('#q')) === '' && (await page.isHidden('#sug')), 'clearing the search restores the full list of ' + n);
 
   // everyone who ever played for a club comes up, in the suggestions and in the list
   const playedFor = club => PLAYERS.filter(p => p.sp.some(x => x[0].toLowerCase().includes(club.toLowerCase())));
@@ -157,7 +157,7 @@ const n = PLAYERS.length;
   check(livA.all && livA.rows === livA.n, 'a search also lists players with a value of zero for the chosen statistic (' + livA.rows + ' of ' + livA.n + ' for Liverpool sorted by assists)');
   await page.selectOption('#sort', 'm');
   await page.click('#qclear');
-  check(await count() === 332 && (await page.textContent('#chart-title')) === 'Top 25' && (await bars()).length === 25, 'clearing the search brings back the top 25');
+  check(await count() === n && (await page.textContent('#chart-title')) === 'Top 25' && (await bars()).length === 25, 'clearing the search brings back the top 25');
 
   // every statistic ranks correctly
   const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
@@ -215,7 +215,8 @@ const n = PLAYERS.length;
   const alisson = PLAYERS.find(p => p.n === 'Alisson');
   await open(alisson.id);
   const alissonText = (await page.textContent('#m-body')).replace(/,/g, '');
-  check(alissonText.includes(String(alisson.m)) && !alissonText.includes(String(alisson.tm)) && (await page.textContent('#m-body .tile .v')) === '599', 'Alisson shows one matches figure on the card (' + alisson.m + '), not a second one from the match list (' + alisson.tm + ')');
+  const alissonTile = (await page.textContent('#m-body .tile .v')).replace(/,/g, '');
+  check(alissonTile === String(alisson.m) && (alisson.tm === alisson.m || !alissonText.includes(String(alisson.tm))), 'Alisson shows one matches figure on the card (' + alisson.m + '), not a second one from the match list (' + alisson.tm + ')');
 
   // a card opens at the top, also after another card was scrolled down, and is never cut off on a small screen
   await page.evaluate(() => { document.querySelector('#sheet').scrollTop = 99999; });
@@ -245,6 +246,26 @@ const n = PLAYERS.length;
     await open(clubTime.id);
     check((await page.textContent('#m-body')).includes('Club matches and goals by season'), clubTime.n + ': a club-only timeline is labelled as such');
   }
+
+  // the club and the national team a player still plays for are marked on the time axis and named under the name
+  const nowYear = Math.max(...PLAYERS.flatMap(p => p.sp.map(x => x[2])));
+  const nowSpell = p => { let best = -1; p.sp.forEach((x, i) => { if (x[2] === nowYear && (best < 0 || x[1] >= p.sp[best][1])) best = i; }); return best; };
+  const stillClub = p => { const i = nowSpell(p); return i < 0 ? null : p.sp[i][0].replace(/^→\s*/, ''); };
+  const stillNation = p => (p.ns && p.ns[2] === nowYear ? p.cn : null);
+  const withBoth = PLAYERS.filter(p => stillClub(p) && stillNation(p)), withClub = PLAYERS.filter(p => stillClub(p) && !stillNation(p));
+  const withNation = PLAYERS.filter(p => !stillClub(p) && stillNation(p)), withNone = PLAYERS.filter(p => !stillClub(p) && !stillNation(p));
+  const nowSample = withBoth.slice(0, 30).concat(withClub.slice(0, 30), withNation.slice(0, 10), withNone.slice(0, 30));
+  const nowBad = [];
+  for (const p of nowSample) {
+    await open(p.id);
+    const tags = await page.$$eval('#m-body .legend.sp .now', els => els.map(e => ({ nat: e.classList.contains('nat'), text: e.textContent.replace(/\s+/g, ' ').trim() })));
+    const meta = (await page.$('#m-meta .nowclub')) ? (await page.textContent('#m-meta .nowclub')).replace(/\s+/g, ' ').trim() : '';
+    const club = stillClub(p), nation = stillNation(p);
+    const okClub = club ? tags.some(t => !t.nat && t.text.startsWith(club + ' ') && /\bnow\b/i.test(t.text)) && meta.startsWith('Now at ' + club) : !tags.some(t => !t.nat) && !/Now at/.test(meta);
+    const okNation = nation ? tags.some(t => t.nat && t.text.startsWith(nation + ' ') && /\bnow\b/i.test(t.text)) && meta.includes('playing for ' + nation) : !tags.some(t => t.nat) && !/playing for/.test(meta);
+    if (!okClub || !okNation || tags.length !== (club ? 1 : 0) + (nation ? 1 : 0)) nowBad.push(p.n + ' [' + tags.map(t => t.text).join(' | ') + '] [' + meta + ']');
+  }
+  check(nowBad.length === 0 && withBoth.length > 0 && nowSample.length >= 60, 'the club and the national team a player still plays for are marked on the time axis and named under the name (' + withBoth.length + ' players with both, ' + withClub.length + ' with a club only, ' + withNation.length + ' with a country only, ' + withNone.length + ' with neither; ' + nowSample.length + ' cards checked)' + (nowBad.length ? ' — ' + nowBad.slice(0, 5).join('; ') : ''));
 
   // compare from a card, and the random button
   await open(messi.id);
