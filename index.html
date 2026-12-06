@@ -445,9 +445,10 @@ button.trophy:hover { border-color: var(--accent2); }
   <div class="wrap">
     <div class="about" style="max-width:none">
       <h1>Who is it?</h1>
-      <p>Five clues, four names. The clues start with the position and the era and get sharper: the clubs, then the numbers. The country is never a clue. Press <kbd>1</kbd>–<kbd>4</kbd> to answer.</p>
+      <p>Five clues, four names, up to three points. The first clue is always the position and the era. The others change from question to question: one club and the years there, a trophy and the year it was won, a season, the career numbers. The country is never a clue. A wrong answer shows one more clue and costs a point. Press <kbd>1</kbd>–<kbd>4</kbd> to answer.</p>
       <div class="quiz-top">
-        <span class="fact">Score <b id="quiz-score">0</b></span>
+        <span class="fact" title="Points earned out of the most you could have earned so far: three per question">Score <b id="quiz-score">0</b> / <b id="quiz-max">3</b></span>
+        <span class="fact">Question <b id="quiz-n">1</b></span>
         <span class="fact">Streak <b id="quiz-streak">0</b></span>
         <span class="fact">Best streak <b id="quiz-best">0</b></span>
         <button class="btn" id="quiz-skip" type="button">Skip</button>
@@ -797,7 +798,7 @@ const STAT = Object.fromEntries(STATS.map(s => [s.k, s]));
 const fmtStat = (s, v) => (v == null ? '–' : s.k === 'pacc' ? v.toFixed(1) + '%' : (s.dec ? v.toFixed(s.dec) : nf(v)) + (s.unit ? ' ' + s.unit : ''));
 const penAcc = p => (p.pen != null && p.patt ? 100 * p.pen / p.patt : null);
 
-const KEEP_UPPER = new Set(['UEFA', 'FIFA', 'CONMEBOL', 'CONCACAF', 'AFC', 'OFC', 'MLS', 'NASL', 'MVP', 'VDV', 'TM', 'U15', 'U17', 'U19', 'U20', 'U21', 'FA', 'DFL', 'CAF', 'ISL', 'II', 'III']);
+const KEEP_UPPER = new Set(['UEFA', 'FIFA', 'CONMEBOL', 'CONCACAF', 'AFC', 'OFC', 'MLS', 'NASL', 'MVP', 'VDV', 'TM', 'U15', 'U17', 'U19', 'U20', 'U21', 'FA', 'DFL', 'CAF', 'ISL', 'II', 'III', 'DDR', 'UAE', 'GCC', 'US', 'AUF', 'CAFA', 'KNVB', 'UI']);
 const pretty = s => String(s).toLowerCase()
   .replace(/[\p{L}\p{N}'’-]+/gu, w => w.split(/[-–]/).map(part => (KEEP_UPPER.has(part.toUpperCase()) ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('-'))
   .replace(/\bOf\b/g, 'of').replace(/\bThe\b/g, 'the').replace(/\bAnd\b/g, 'and').replace(/\bIn\b/g, 'in')
@@ -1331,27 +1332,133 @@ function setupCompare() {
 }
 
 /* ------------------------------------------------------------------ quiz */
-const quiz = { score: 0, streak: 0, best: 0, q: null };
+const quiz = { score: 0, streak: 0, best: 0, asked: 0, q: null };
+const QUIZ_MAX = 3;                 // points for a right answer with only the first three clues
+const pick = a => a[Math.floor(Math.random() * a.length)];
 
-// the country is never a clue: it would give the answer away
-function quizClues(p) {
-  const out = [];
-  out.push('A <b>' + POS[p.p].one.toLowerCase() + '</b> who played <b>' + p.y[0] + '–' + p.y[1] + '</b>.');
-  out.push('Clubs: <b>' + esc(clubsLine(p, 6)) + '</b>.');
-  out.push('<b>' + nf(p.m) + '</b> matches and <b>' + nf(p.g) + '</b> goals' + (p.a != null ? ', <b>' + nf(p.a) + '</b> assists' : '') + '.');
+// trophy names that read well in a sentence; the others get a tidy version of the source name
+const TROPHY_NAMES = {
+  'UEFA CHAMPIONS LEAGUE WINNER': 'Champions League', 'UEFA SUPERCUP WINNER': 'UEFA Super Cup', 'WORLD CUP WINNER': 'World Cup',
+  'ENGLISH FA CUP WINNER': 'FA Cup', 'FIFA CLUB WORLD CUP WINNER': 'Club World Cup', 'ITALIAN CHAMPION': 'Serie A', 'ENGLISH CHAMPION': 'Premier League',
+  'ENGLISH SUPER CUP WINNER': 'Community Shield', 'SPANISH CHAMPION': 'La Liga', 'SPANISH CUP WINNER': 'Copa del Rey', 'ENGLISH LEAGUE CUP WINNER': 'League Cup',
+  'ITALIAN CUP WINNER': 'Coppa Italia', 'EUROPEAN CHAMPION': 'European Championship', 'GERMAN CUP WINNER': 'DFB-Pokal', 'GERMAN CHAMPION': 'Bundesliga',
+  'UEFA CUP WINNER': 'UEFA Cup', 'FRENCH CHAMPION': 'Ligue 1', 'EUROPA LEAGUE WINNER': 'Europa League', 'COPA AMÉRICA WINNER': 'Copa América',
+  'DUTCH CHAMPION': 'Eredivisie', 'FRENCH CUP WINNER': 'Coupe de France', 'PORTUGUESE CHAMPION': 'Primeira Liga', 'AFRICA CUP WINNER': 'Africa Cup of Nations',
+  'EUROPEAN CHAMPION CLUBS\' CUP WINNER': 'European Cup', 'EUROPAPOKAL DER POKALSIEGER SIEGER': 'European Cup Winners\' Cup',
+  'ASIAN CUP WINNER': 'Asian Cup', 'GOLD CUP WINNER': 'Gold Cup', 'WINNER BALLON D\'OR': 'Ballon d\'Or', 'GOLDEN BOOT WINNER (EUROPE)': 'European Golden Boot',
+  'CAMPEÃO CARIOCA': 'Carioca Championship', 'CAMPEÃO PAULISTA': 'Paulista Championship', 'CAMPEÃO GAÚCHO': 'Gaúcho Championship', 'CAMPEÃO MINEIRO': 'Mineiro Championship',
+  'CAMPEÓN LIGA PROFESIONAL': 'Liga Profesional', 'CAMPEÓN SUPERCOPA ARGENTINA': 'Supercopa Argentina', 'CAMPEÓN TROFEO DE CAMPEONES': 'Trofeo de Campeones',
+  'CAMPEÓN COPA ECUADOR': 'Copa Ecuador', 'CAMPEÓN SUPERCOPA ECUADOR': 'Supercopa Ecuador', 'MEXICAN CAMPEÓN DE CAMPEONES': 'Campeón de Campeones'
+};
+// youth, lower-tier and regional titles make poor clues
+const TROPHY_SKIP = /UNDER|PRIMAVERA|VIAREGGIO|THIRD TIER|DRITTLIGA|SÉRIE B|SUPERETTAN|SERIE C|REGIONALLIGA|SAXONY|MIDDLE RHINE|BADEN|BAVARIAN|SAARLAND|WESTERN GERMAN|NEWCOMER|NORDESTE|TAÇA RIO|GÁUCHA/;
+// competitions that end in the second year of the season, so "2015/16" is remembered as 2016
+const DECIDED_IN_SECOND_YEAR = /^(Champions League|Europa League|UEFA Cup|European Cup|European Cup Winners' Cup|UEFA Super Cup|World Cup|UEFA Euro|Copa América|FIFA Club World Cup|Gold Cup|Africa Cup of Nations|UEFA Nations League.*|Copa Libertadores|Copa Sudamericana|CONCACAF Champions League|AFC Champions League.*)$/;
+const NO_ARTICLE = /^(Serie A|La Liga|LaLiga|Bundesliga|Ligue 1|Eredivisie|Premier League|Primeira Liga|MLS Cup|Major League Soccer)$/;
+const TOP_SCORER_COMP = new Set(['LaLiga', 'UEFA Champions League', 'Serie A', 'Premier League', 'Bundesliga', 'World Cup', 'FIFA Club World Cup', 'Ligue 1',
+  'UEFA Euro', 'DFB-Pokal', 'Copa del Rey', 'Eredivisie', 'Copa América', 'Africa Cup of Nations', 'UEFA Europa League', 'FA Cup', 'Coupe de France',
+  'Major League Soccer', 'Copa Libertadores', 'Liga Portugal', 'Saudi Pro League', 'Süper Lig', 'Scottish Premiership', 'Jupiler Pro League', 'Russian Cup',
+  'Ukrainian Cup', 'Ekstraklasa', 'Egyptian Premier League', 'Qatar Stars League', 'UAE Pro League', 'J1 League', 'Liga MX Clausura', 'UEFA Nations League A',
+  'UEFA Nations League Finals', 'Gold Cup', 'Copa do Brasil', 'EFL Cup', 'League Cup', 'Coupe de la Ligue', 'King\'s Cup', 'Taça de Portugal', 'KNVB Beker',
+  'Copa Sudamericana', 'Primeira Divisão', 'Nemzeti Bajnokság', 'SuperLiga', 'Premier Liga', 'Persian Gulf Pro League', 'Hrvatski nogometni kup', 'Egypt Cup',
+  'AFC Champions League Two', 'CONCACAF Champions League']);
+const POS_PHRASE = {
+  SW: 'as a sweeper', CB: 'at centre-back', LB: 'at left-back', RB: 'at right-back', DM: 'in defensive midfield', CM: 'in central midfield',
+  RM: 'in right midfield', LM: 'in left midfield', AM: 'in attacking midfield', LW: 'on the left wing', RW: 'on the right wing',
+  SS: 'as a second striker', CF: 'as a centre-forward'
+};
+
+function decidedYear(name, season) {
+  const m = /^(\d{4})\/(\d{2})$/.exec(season);
+  return m && DECIDED_IN_SECOND_YEAR.test(name) ? String(+m[1] + 1) : season;
+}
+function trophyName(raw) {
+  if (TROPHY_NAMES[raw]) return TROPHY_NAMES[raw];
+  const league = / CHAMPION$/.test(raw);                 // "BELGIAN CHAMPION" is the league title
+  const s = raw.replace(/^WINNER /, '').replace(/ WINNER\b/g, '').replace(/\bCHAMPION\b/g, '').replace(/\s+/g, ' ').replace(/[-–\s]+$/, '').trim();
+  const name = pretty(s);
+  return league && !/LEAGUE|CUP|LIGA|SERIE|BOWL|MLS|NASL|SEASON|CHAMPIONSHIP|CLAUSURA|APERTURA|VERANO|INVIERNO|CAMPEÃO|CAMPEÓN|RECOPA|SUPERCOPA|COPA|TROFEO/.test(s) ? name + ' league' : name;
+}
+
+// one trophy and the year it was won, or one top-scorer award
+function honourClue(p) {
+  const trophies = [], scorers = [];
+  (p.tr || []).forEach(t => {
+    (t[3] || []).forEach(r => {
+      if (t[2] === 'ts') {
+        const m = /^(.*?)\s+-\s+(\d+)\s+Goals?$/.exec(r[1] || '');
+        if (m && TOP_SCORER_COMP.has(m[1])) scorers.push({ comp: m[1], goals: +m[2], year: decidedYear(m[1], String(r[0])) });
+      } else if (!TROPHY_SKIP.test(t[0])) {
+        const name = trophyName(t[0]);
+        trophies.push({ name: name, kind: t[2], year: decidedYear(name, String(r[0])) });
+      }
+    });
+  });
+  if (scorers.length && (!trophies.length || Math.random() < 0.35)) {
+    const x = pick(scorers);
+    return 'Top scorer of ' + (NO_ARTICLE.test(x.comp) ? '' : 'the ') + '<b>' + esc(x.comp) + '</b> in <b>' + esc(x.year) + '</b> with <b>' + x.goals + '</b> goals.';
+  }
+  if (!trophies.length) return null;
+  const x = pick(trophies);
+  const named = x.kind === 'ind' && /PLAYER|FOOTBALLER|MVP|BOY/i.test(x.name);
+  return (named ? 'Was named <b>' : 'Won ' + (NO_ARTICLE.test(x.name) ? '' : 'the ') + '<b>') + esc(x.name) + '</b> in <b>' + esc(x.year) + '</b>.';
+}
+
+// one club and the years there, never the whole list
+function clubClue(p) {
+  const spells = [];
+  p.sp.forEach(x => { const c = x[0].replace(/^→\s*/, ''); if (!/ [BC]$/.test(c) && !spells.some(y => y[0] === c)) spells.push([c, x[1], x[2]]); });
+  if (!spells.length) return null;
+  const x = pick(spells);
+  return 'Played for <b>' + esc(x[0]) + '</b> ' + (x[1] === x[2] ? 'in <b>' + x[1] + '</b>' : 'from <b>' + x[1] + '</b> to <b>' + x[2] + '</b>') + '.';
+}
+function clubCountClue(p) {
+  const clubs = new Set(p.sp.map(x => x[0].replace(/^→\s*/, '')).filter(c => !/ [BC]$/.test(c)));
+  return 'Played for <b>' + clubs.size + '</b> different clubs.';
+}
+function yearClue(p) {
+  if (!p.yr || p.yr.length < 3) return null;
+  const x = pick(p.yr.slice().sort((a, b) => b[2] - a[2] || b[1] - a[1]).slice(0, 3));
+  return 'In <b>' + x[0] + '</b>: <b>' + nf(x[1]) + '</b> ' + (p.yrk === 'club' ? 'club matches' : 'matches') + ' and <b>' + nf(x[2]) + '</b> goals.';
+}
+function posClue(p) {
+  const x = p.pp && p.pp[0];
+  if (!x || !POS_PHRASE[x[0]]) return null;
+  return 'Most often played ' + POS_PHRASE[x[0]] + ' (<b>' + x[1] + '%</b> of matches).';
+}
+function nationalClue(p) {
+  if (p.im == null) return null;
+  return 'Won <b>' + nf(p.im) + '</b> caps and scored <b>' + nf(p.ig) + '</b> international goals.';
+}
+function statsClue(p) {
+  const bits = [];
+  if (p.h) bits.push('<b>' + p.h + '</b> hat-tricks');
+  if (p.ls) bits.push('a scoring streak of <b>' + p.ls + '</b> games');
+  if (p.pen != null && p.patt) bits.push('<b>' + p.pen + '</b> penalties of <b>' + p.patt + '</b>');
+  if (p.tw) bits.push('<b>' + nf(p.tw) + '</b> tackles won');
+  return bits.length ? bits.join(', ') + '.' : 'No other statistics to add.';
+}
+function tallyClue(p) {
   const bits = [];
   if (p.bd) bits.push('<b>' + p.bd + '×</b> Ballon d\'Or');
   if (p.tt) bits.push('<b>' + p.tt + '</b> team trophies');
   if (p.it) bits.push('<b>' + p.it + '</b> individual awards');
   if (p.p === 'G' && p.cs != null) bits.push('<b>' + nf(p.cs) + '</b> clean sheets');
-  out.push(bits.length ? bits.join(', ') + '.' : 'No senior titles on the list.');
-  const more = [];
-  if (p.h) more.push('<b>' + p.h + '</b> hat-tricks');
-  if (p.ls) more.push('a scoring streak of <b>' + p.ls + '</b> games');
-  if (p.pen != null && p.patt) more.push('<b>' + p.pen + '</b> penalties of <b>' + p.patt + '</b>');
-  if (p.tw) more.push('<b>' + nf(p.tw) + '</b> tackles won');
-  out.push(more.length ? more.join(', ') + '.' : 'No match-list statistics to add.');
-  return out;
+  return bits.length ? bits.join(', ') + '.' : 'No senior titles on the list.';
+}
+function totalsClue(p) {
+  return '<b>' + nf(p.m) + '</b> matches and <b>' + nf(p.g) + '</b> goals' + (p.a != null ? ', <b>' + nf(p.a) + '</b> assists' : '') + '.';
+}
+
+// Five clues a question. The country is never a clue: it would give the answer away. The position and the era
+// always come first, then one club with its years and one honour with its year, in either order. The last two
+// are drawn from seven kinds and shuffled, so no two questions read the same.
+function quizClues(p) {
+  const one = POS[p.p].one.toLowerCase();
+  const era = (/^[aeiou]/.test(one) ? 'An' : 'A') + ' <b>' + one + '</b> who played <b>' + p.y[0] + '–' + p.y[1] + '</b>.';
+  const head = shuffle([clubClue(p), honourClue(p)].filter(Boolean));
+  const rest = shuffle([clubCountClue(p), yearClue(p), posClue(p), nationalClue(p), statsClue(p), tallyClue(p), totalsClue(p)].filter(Boolean));
+  return [era].concat(head, rest.slice(0, 4 - head.length));
 }
 
 function quizNew() {
@@ -1359,6 +1466,7 @@ function quizNew() {
   const p = pool[Math.floor(Math.random() * pool.length)];
   const same = shuffle(pool.filter(o => o.id !== p.id && o.p === p.p && o.e.some(d => p.e.includes(d))));
   const others = (same.length >= 3 ? same : shuffle(pool.filter(o => o.id !== p.id && o.p === p.p))).slice(0, 3);
+  quiz.asked++;
   quiz.q = { p, clues: quizClues(p), options: shuffle([p].concat(others)), shown: 3, over: false, tried: [], points: 0 };
   renderQuiz();
 }
@@ -1381,6 +1489,8 @@ function quizAnswer(i) {
 
 function renderQuiz() {
   $('#quiz-score').textContent = quiz.score;
+  $('#quiz-max').textContent = QUIZ_MAX * quiz.asked;
+  $('#quiz-n').textContent = quiz.asked;
   $('#quiz-streak').textContent = quiz.streak;
   $('#quiz-best').textContent = quiz.best;
   if (!quiz.q) return quizNew();
@@ -1402,7 +1512,7 @@ function setupQuiz() {
   $('#quiz-answers').addEventListener('click', e => { const b = e.target.closest('button.answer'); if (b) quizAnswer(+b.dataset.i); });
   $('#quiz-result').addEventListener('click', e => { if (e.target.closest('#quiz-next')) quizNew(); });
   $('#quiz-skip').addEventListener('click', () => { if (quiz.q && !quiz.q.over) { quiz.q.over = true; quiz.q.points = 0; quiz.streak = 0; renderQuiz(); } });
-  $('#quiz-reset').addEventListener('click', () => { quiz.score = 0; quiz.streak = 0; quizNew(); });
+  $('#quiz-reset').addEventListener('click', () => { quiz.score = 0; quiz.streak = 0; quiz.asked = 0; quizNew(); });
 }
 
 /* ------------------------------------------------------------------ about */

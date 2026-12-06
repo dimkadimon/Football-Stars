@@ -275,6 +275,8 @@ const n = PLAYERS.length;
   await page.waitForSelector('#quiz-clues li');
   check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button', e => e.length) === 4, 'the quiz shows three clues and four answers');
   check(await page.$$eval('#quiz-clues svg', e => e.length) === 0, 'the quiz never shows a flag among the clues');
+  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '3' && (await page.textContent('#quiz-n')) === '1', 'the quiz starts at 0 of 3 possible points');
+  check(!(await page.content()).includes('A attacker'), 'the page never says "A attacker"');
   await page.keyboard.press('1');
   check((await page.textContent('#quiz-result')).length > 10, 'answering shows a result');
   for (const k of ['2', '3', '4']) { if (await page.$('#quiz-next')) break; await page.keyboard.press(k); }   // a wrong answer only adds a clue
@@ -288,6 +290,80 @@ const n = PLAYERS.length;
   check(nextBtn.ownRow && nextBtn.height >= 44 && nextBtn.btnContrast >= 7 && nextBtn.keyContrast >= 4.5, 'the Next question button is on its own row and clearly visible (contrast ' + nextBtn.btnContrast.toFixed(1) + ':1, key ' + nextBtn.keyContrast.toFixed(1) + ':1)');
   await page.keyboard.press('Enter');
   check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button:disabled', e => e.length) === 0, 'Enter moves on to the next question');
+
+  // sixty questions: every clue belongs to the player it is about, only one club is named, and the mix changes
+  const KIND = [
+    ['era', /^A(n)? (attacker|midfielder|defender|goalkeeper) who played \d{4}–\d{4}\.$/],
+    ['club', /^Played for .+ (from \d{4} to \d{4}|in \d{4})\.$/],
+    ['clubcount', /^Played for \d+ different clubs\.$/],
+    ['honour', /^(Won( the)? .+|Was named .+|Top scorer of (the )?.+) in \d{4}(\/\d{2})?( with \d+ goals)?\.$/],
+    ['year', /^In \d{4}: [\d,]+ (club )?matches and [\d,]+ goals\.$/],
+    ['pos', /^Most often played (as a |at |in |on the )[a-z -]+ \(\d+% of matches\)\.$/],
+    ['national', /^Won [\d,]+ caps and scored [\d,]+ international goals\.$/],
+    ['stats', /^([\d,]+ hat-tricks|a scoring streak of \d+ games|[\d,]+ penalties of [\d,]+|[\d,]+ tackles won|No other statistics to add\.)/],
+    ['tally', /^([\d,]+× Ballon d'Or|[\d,]+ team trophies|[\d,]+ individual awards|[\d,]+ clean sheets|No senior titles on the list\.)/],
+    ['totals', /^[\d,]+ matches and [\d,]+ goals(, [\d,]+ assists)?\.$/]
+  ];
+  const kindOf = t => { const k = KIND.find(x => x[1].test(t)); return k ? k[0] : '?'; };
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const kinds = new Set(), orders = new Set(), clueErrors = [];
+  let withHonour = 0, withPool = 0, scoreOk = true;
+  for (let i = 0; i < 60; i++) {
+    // answer with the three wrong names first, so that all five clues are on screen
+    const shown = await page.$$eval('#quiz-clues li', e => e.map(x => x.textContent));
+    const cm = /^Played for (.+?) (?:from (\d{4}) to (\d{4})|in (\d{4}))\.$/.exec(shown.find(c => /^Played for .+ (from|in) \d{4}/.test(c)) || '');
+    const names = await page.$$eval('#quiz-answers button', e => e.map(x => x.textContent.replace(/^\d\s*/, '').trim()));
+    const right = cm ? names.findIndex(nm => { const o = PLAYERS.find(x => x.n === nm); return o && o.sp.some(x => x[0].replace(/^→\s*/, '') === cm[1] && (cm[2] ? x[1] === +cm[2] && x[2] === +cm[3] : x[1] === +cm[4] && x[2] === +cm[4])); }) : -1;
+    if (right < 0) { clueErrors.push('no answer matches the club clue in ' + JSON.stringify(shown)); await page.click('#quiz-skip'); await page.keyboard.press('Enter'); continue; }
+    for (let k = 0; k < 4; k++) if (k !== right) await page.keyboard.press(String(k + 1));
+    const q = await page.evaluate(() => ({
+      clues: [...document.querySelectorAll('#quiz-clues li')].map(e => e.textContent),
+      name: (document.querySelector('#quiz-result .res b') || {}).textContent,
+      score: +document.querySelector('#quiz-score').textContent, max: +document.querySelector('#quiz-max').textContent, n: +document.querySelector('#quiz-n').textContent
+    }));
+    const p = PLAYERS.find(x => x.n === q.name);
+    if (!p) { clueErrors.push('no player named ' + q.name); continue; }
+    if (q.max !== 3 * q.n || q.score > q.max) scoreOk = false;
+    const ks = q.clues.map(kindOf);
+    if (ks.includes('?')) clueErrors.push(q.name + ': unreadable clue ' + JSON.stringify(q.clues.find((c, j) => ks[j] === '?')));
+    if (q.clues.length !== 5 || new Set(ks).size !== 5) clueErrors.push(q.name + ': ' + q.clues.length + ' clues, kinds ' + ks.join('>'));
+    const one = { A: 'attacker', M: 'midfielder', D: 'defender', G: 'goalkeeper' }[p.p];
+    if (ks[0] !== 'era' || q.clues[0] !== (one === 'attacker' ? 'An ' : 'A ') + one + ' who played ' + p.y[0] + '–' + p.y[1] + '.') clueErrors.push(q.name + ': first clue is "' + q.clues[0] + '"');
+    const ci = ks.indexOf('club'), hi = ks.indexOf('honour');
+    if (ci < 0 || ks.indexOf('club', ci + 1) >= 0) clueErrors.push(q.name + ': ' + ks.filter(k => k === 'club').length + ' club clues');
+    else {
+      const m = /^Played for (.+?) (from (\d{4}) to (\d{4})|in (\d{4}))\.$/.exec(q.clues[ci]);
+      const ok = m && p.sp.some(x => x[0].replace(/^→\s*/, '') === m[1] && (m[3] ? x[1] === +m[3] && x[2] === +m[4] : x[1] === +m[5] && x[2] === +m[5]));
+      if (!ok) clueErrors.push(q.name + ': club clue "' + q.clues[ci] + '" is not in ' + JSON.stringify(p.sp));
+    }
+    const clubs = p.sp.map(x => x[0].replace(/^→\s*/, '')).filter(c => c.length >= 4);
+    q.clues.forEach((c, j) => {
+      if (new RegExp(escRe(p.n), 'i').test(c)) clueErrors.push(q.name + ': the name is in "' + c + '"');
+      if (j === ci) return;                                   // the club clue may carry the country in the club's name (Austria Wien)
+      // a trophy may carry the country in its name (Coupe de France): look at the rest of the clue
+      const text = j === hi ? c.replace(/^(?:Won (?:the )?|Was named |Top scorer of (?:the )?)(.+?) in \d{4}/, ' in $2') : c;
+      if (clubs.some(cl => new RegExp('\\b' + escRe(cl) + '\\b', 'i').test(text))) clueErrors.push(q.name + ': a second club is named in "' + c + '"');
+      if (new RegExp('\\b' + escRe(p.cn) + '\\b', 'i').test(text)) clueErrors.push(q.name + ': the country is in "' + c + '"');
+    });
+    if (hi >= 0) {
+      const m = / in (\d{4})(?:\/(\d{2}))?(?: with (\d+) goals)?\.$/.exec(q.clues[hi]);
+      const years = new Set();
+      (p.tr || []).forEach(t => (t[3] || []).forEach(r => { const y = /^(\d{4})(?:\/(\d{2}))?$/.exec(String(r[0])); if (y) { years.add(y[1]); years.add(String(+y[1] + 1)); } }));
+      if (!m || !years.has(m[1])) clueErrors.push(q.name + ': honour clue "' + q.clues[hi] + '" has no matching year ' + [...years].join(','));
+      else if (m[3] && !(p.tr || []).some(t => t[2] === 'ts' && (t[3] || []).some(r => new RegExp(' - ' + m[3] + ' Goals?$').test(r[1] || '')))) clueErrors.push(q.name + ': top-scorer clue "' + q.clues[hi] + '" has no matching row');
+    }
+    if (hi >= 0) withHonour++;
+    if ((p.tr || []).some(t => t[2] !== 'ts' && !/UNDER|PRIMAVERA|VIAREGGIO|THIRD TIER|DRITTLIGA|SÉRIE B|SUPERETTAN|SERIE C|REGIONALLIGA|SAXONY|MIDDLE RHINE|BADEN|BAVARIAN|SAARLAND|WESTERN GERMAN|NEWCOMER|NORDESTE|TAÇA RIO|GÁUCHA/.test(t[0]))) withPool++;
+    ks.forEach(k => kinds.add(k));
+    orders.add(ks.join('>'));
+    await page.keyboard.press('Enter');
+  }
+  check(clueErrors.length === 0, 'every clue belongs to the player it is about, and only one club is named' + (clueErrors.length ? ' — ' + clueErrors.slice(0, 4).join(' ; ') : ''));
+  check(scoreOk, 'the score always shows the points earned out of three times the number of questions');
+  check(withHonour >= 0.9 * withPool, 'a trophy and its year are shown whenever the player has one (' + withHonour + ' of ' + withPool + ' questions)');
+  check(kinds.size >= 9 && orders.size >= 25, 'the clues vary from question to question (' + kinds.size + ' kinds of clue, ' + orders.size + ' different orders in 60 questions)');
+  await page.click('#quiz-reset');
+  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '3' && (await page.textContent('#quiz-n')) === '1', 'Start again resets the score to 0 of 3');
 
   // ---------------------------------------------------------------- how it works
   await page.goto(url + '#tab=about');

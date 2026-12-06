@@ -12,7 +12,7 @@ A single-file website of football player statistics. Rank 332 players by any of 
 - **Filter** by position (attacker, midfielder, defender, goalkeeper), by the decades a player played in (1940s to 2020s, any combination), by country, and by a search on the name, the clubs or the country. Typing a country name — "Russia", "Portugal", "USA" — filters to that country instead of matching clubs with the letters in their name.
 - **Open a player** for every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move through the ranking.
 - **Compare** any two players with a bar per statistic and a radar chart.
-- **Quiz**: five clues, four names.
+- **Quiz**: five clues, four names, up to three points. The first clue is the position and the era; the others change from question to question (one club and the years there, a trophy and the year it was won, a season, the career numbers).
 - The address bar always reflects the filters, the ranking and the open player, so a link shows exactly what you were looking at.
 
 The *How it works* page of the site explains the filters, defines every statistic and says what is complete and what is not.
