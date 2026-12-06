@@ -186,5 +186,29 @@ module.exports = {
   MNE: svg(60, R(0, 0, 60, 40, '#c40308') + P('M2.6 2.6h54.8v34.8H2.6z', 'fill="none" stroke="#d4af37" stroke-width="2.2"') +
     P('M30 8.5l3.2 3.4 5.8-1.6-1.6 5 3.4 2.6-4.6 1.8 1.2 5.2-4.8-.8L30 29.5l-2.6-5.4-4.8.8 1.2-5.2-4.6-1.8 3.4-2.6-1.6-5 5.8 1.6z', 'fill="#d4af37"') + R(27.3, 17.6, 5.4, 6.2, '#1c3f94')),
   // Burkina Faso: red over green with the yellow star
-  BFA: svg(60, R(0, 0, 60, 40, '#009e49') + R(0, 0, 60, 20, '#ef2b2d') + star5(30, 20.4, 6.2, 'fill="#fcd116"'))
+  BFA: svg(60, R(0, 0, 60, 40, '#009e49') + R(0, 0, 60, 20, '#ef2b2d') + star5(30, 20.4, 6.2, 'fill="#fcd116"')),
+  // Greece: nine stripes, with the white cross on blue in the canton
+  GRE: svg(60, [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => R(0, (i * 40 / 9).toFixed(2), 60, (40 / 9 + 0.06).toFixed(2), i % 2 ? '#fff' : '#0d5eaf')).join('') +
+    R(0, 0, 20, 22.22, '#0d5eaf') + R(8, 0, 4, 22.22, '#fff') + R(0, 9.11, 20, 4, '#fff')),
+  // South Africa: red over blue, the green Y with its white edges, the black triangle with its gold edge
+  RSA: svg(60, R(0, 0, 60, 20, '#e03c31') + R(0, 20, 60, 20, '#001489') +
+    P('M0 20H27L66 -3.4M27 20L66 43.4', 'fill="none" stroke="#fff" stroke-width="17.33"') +
+    P('M0 20H27L66 -3.4M27 20L66 43.4', 'fill="none" stroke="#007749" stroke-width="12"') +
+    P('M0 0L23.8 20L0 40Z', 'fill="#ffb81c"') + P('M0 2.67L20 20L0 37.33Z', 'fill="#000"')),
+  // Panama: four quarters, a blue star in the white one at the hoist and a red star in the other
+  PAN: svg(60, R(0, 0, 60, 40, '#fff') + R(30, 0, 30, 20, '#da121a') + R(0, 20, 30, 20, '#072357') +
+    star5(15, 10.3, 5.6, 'fill="#072357"') + star5(45, 30.3, 5.6, 'fill="#da121a"')),
+  // DR Congo: sky blue with the red diagonal band edged in yellow, and the yellow star
+  COD: svg(60, R(0, 0, 60, 40, '#007fff') + P('M-6 44L66 -4', 'stroke="#f7d618" stroke-width="13.33"') +
+    P('M-6 44L66 -4', 'stroke="#ce1021" stroke-width="8"') + star5(11, 9, 6, 'fill="#f7d618"')),
+  // Saudi Arabia: green with the shahada in white (simplified) and the sword under it
+  KSA: svg(60, R(0, 0, 60, 40, '#006c35') +
+    P('M13 15h34M16 10v7M22 10.5v7M28 10v7M34 10.5v7M40 10v7M46 10.5v7', 'stroke="#fff" stroke-width="1.7" fill="none"') +
+    P('M17 28.5h24', 'stroke="#fff" stroke-width="2"') + P('M41 28.5l5 -2.2v4.4z', 'fill="#fff"')),
+  // Uzbekistan: blue, white and green bands with red edges, the white crescent and twelve stars
+  UZB: svg(60, R(0, 0, 60, 40, '#1eb53a') + R(0, 0, 60, 13, '#0099b5') + R(0, 13, 60, 14, '#fff') + R(0, 13, 60, 1.6, '#ce1126') + R(0, 25.4, 60, 1.6, '#ce1126') +
+    C(9.5, 6.5, 4.6, '#fff') + C(11.2, 6.5, 3.9, '#0099b5') +
+    [[17, 4.2], [20, 4.2], [23, 4.2], [17, 6.5], [20, 6.5], [23, 6.5], [26, 6.5], [17, 8.8], [20, 8.8], [23, 8.8], [26, 8.8], [29, 8.8]].map(x => C(x[0], x[1], 0.85, '#fff')).join('')),
+  // Mali: green, yellow, red
+  MLI: v3('#14b53a', '#fcd116', '#ce1126')
 };

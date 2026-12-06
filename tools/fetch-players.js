@@ -4,6 +4,7 @@
 //   node tools/fetch-players.js <dir>            everything
 //   node tools/fetch-players.js <dir> wiki       Wikipedia articles and Wikidata ids
 //   node tools/fetch-players.js <dir> tm         Transfermarkt match lists, title lists and market values (needs Playwright)
+//   node tools/fetch-players.js <dir> wiki|tm <titles separated by |>   only these players
 //
 // <dir> receives wiki.json and tm/<id>.json (the match list, the title list and the market value).
 const fs = require('fs');
@@ -26,9 +27,9 @@ async function api(host, params) {
 const chunks = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
 
 // ---- Wikipedia articles, Wikidata ids ----
-async function fetchWiki(dir) {
-  const titles = LIST.map(p => p[0]);
-  const pages = {};
+async function fetchWiki(dir, only) {
+  const titles = LIST.map(p => p[0]).filter(t => !only || only.includes(t));
+  const fetched = {};
   for (const part of chunks(titles, 50)) {
     const j = await api('en.wikipedia.org', { action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main', redirects: 1, format: 'json', formatversion: 2, titles: part.join('|') });
     const norm = {}, redir = {};
@@ -36,12 +37,12 @@ async function fetchWiki(dir) {
     (j.query.redirects || []).forEach(r => { redir[r.to] = r.from; });
     j.query.pages.forEach(p => {
       const asked = redir[p.title] ? redir[p.title] : norm[p.title] ? norm[p.title] : p.title;
-      pages[asked] = { title: p.title, missing: !!p.missing, wikitext: p.revisions ? p.revisions[0].slots.main.content : '' };
+      fetched[asked] = { title: p.title, missing: !!p.missing, wikitext: p.revisions ? p.revisions[0].slots.main.content : '' };
     });
     process.stdout.write('.');
     await sleep(300);
   }
-  const missing = titles.filter(t => !pages[t] || pages[t].missing);
+  const missing = titles.filter(t => !fetched[t] || fetched[t].missing);
   console.log('\nWikipedia: ' + (titles.length - missing.length) + ' of ' + titles.length + ' articles' + (missing.length ? '; missing: ' + missing.join(', ') : ''));
   if (missing.length) throw new Error('some articles are missing; fix tools/players-list.js');
 
@@ -64,18 +65,25 @@ async function fetchWiki(dir) {
   }
   const val = (c, p) => (c[p] || []).map(s => s.mainsnak.datavalue && s.mainsnak.datavalue.value).filter(Boolean);
   const countries = new Set();
-  titles.forEach(t => { const c = claims[qids[t]] || {}; pages[t].qid = qids[t]; pages[t].tmId = val(c, 'P2446')[0] || null; pages[t].p27 = val(c, 'P27').map(v => v.id); pages[t].birth = (val(c, 'P569')[0] || {}).time || ''; pages[t].p27.forEach(q => countries.add(q)); });
+  titles.forEach(t => { const c = claims[qids[t]] || {}; fetched[t].qid = qids[t]; fetched[t].tmId = val(c, 'P2446')[0] || null; fetched[t].p27 = val(c, 'P27').map(v => v.id); fetched[t].birth = (val(c, 'P569')[0] || {}).time || ''; fetched[t].p27.forEach(q => countries.add(q)); });
   const labels = {};
   for (const part of chunks([...countries], 50)) {
     const j = await api('www.wikidata.org', { action: 'wbgetentities', ids: part.join('|'), props: 'labels', languages: 'en', format: 'json' });
     Object.keys(j.entities).forEach(id => { labels[id] = j.entities[id].labels && j.entities[id].labels.en ? j.entities[id].labels.en.value : id; });
     await sleep(300);
   }
-  titles.forEach(t => { pages[t].countries = pages[t].p27.map(q => labels[q] || q); delete pages[t].p27; });
-  const noTm = titles.filter(t => !pages[t].tmId);
+  titles.forEach(t => { fetched[t].countries = fetched[t].p27.map(q => labels[q] || q); delete fetched[t].p27; });
+  const noTm = titles.filter(t => !fetched[t].tmId);
   console.log('Wikidata: ' + all.length + ' items; ' + (titles.length - noTm.length) + ' with a Transfermarkt id' + (noTm.length ? '; without: ' + noTm.join(', ') : ''));
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'wiki.json'), JSON.stringify(pages));
+  // the file keeps the articles fetched earlier
+  const file = path.join(dir, 'wiki.json');
+  const pages = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  titles.forEach(t => { pages[t] = fetched[t]; });
+  // a few articles need the infobox the build reads the clubs and the national team from
+  const FIXES = require('./wiki-fixes.js');
+  Object.keys(FIXES).forEach(t => { if (pages[t] && !pages[t].missing) pages[t].wikitext = FIXES[t](pages[t].wikitext); });
+  fs.writeFileSync(file, JSON.stringify(pages));
 }
 
 // ---- Transfermarkt: the match list and the title list of each player ----
@@ -147,6 +155,6 @@ async function fetchTm(dir, only) {
 (async () => {
   const dir = process.argv[2], what = process.argv[3] || 'all', only = process.argv[4] ? process.argv[4].split('|') : null;
   if (!dir) { console.log('usage: node tools/fetch-players.js <dir> [wiki|tm|all] [titles separated by |]'); process.exit(1); }
-  if (what === 'wiki' || what === 'all') await fetchWiki(dir);
+  if (what === 'wiki' || what === 'all') await fetchWiki(dir, only);
   if (what === 'tm' || what === 'all') await fetchTm(dir, only);
 })().catch(e => { console.error(e.message); process.exit(1); });

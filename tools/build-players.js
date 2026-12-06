@@ -23,20 +23,34 @@ function clean(s) {
     .replace(/<ref[^>]*\/>/gi, '')
     .replace(/<ref[\s\S]*?<\/ref>/gi, '')
     .replace(/<!--[\s\S]*?-->/g, '')
+    // a link to an article in another language: {{interlanguage link|article|wiki|name}} and {{ill|article|label or language|…}}
+    .replace(/\{\{interlanguage link\|([^|{}]*)\|([^{}]*)\}\}/gi, (m, article, rest) => { const lt = /(?:^|\|)lt=([^|]*)/.exec(rest); return lt ? lt[1] : article; })
+    .replace(/\{\{ill\b\|([^{}|]*)\|([^{}|]*)(?:\|([^{}]*))?\}\}/gi, (m, article, second, third) => (third !== undefined ? second : /^[a-z]{2,3}(-[a-z]+)?$/i.test(second) ? article : second))
     .replace(/\{\{(?:efn|sfn|cite|citation|efn-ua|efn-lr|NFT|fb|flagicon|flagicon2|MedalSport|MedalCountry|MedalCompetition|Medal|refn|ref label|Cref2?|note|r|double|abbr|Abbr)\b[^{}]*\}\}/gi, '')
-    .replace(/\{\{(?:nowrap|small|nts|resize|columns|lang|ill|bigger)\b\|([^{}]*)\}\}/gi, '$1')
+    .replace(/\{\{(?:nowrap|small|nts|resize|columns|lang|bigger)\b\|([^{}]*)\}\}/gi, '$1')
     .replace(/\{\{(?:hlist|plainlist|ubl|unbulleted list|flatlist|bulleted list)\b\|([^{}]*)\}\}/gi, function (m, inner) { return inner.replace(/\s*\|\s*/g, ', '); })
     .replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, '')
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
     .replace(/<[^>]+>/g, '')
     .replace(/'{2,}/g, '')
-    .replace(/&nbsp;/g, ' ')
+    // HTML entities: "&ndash;" is the dash of "2004&ndash;2007"
+    .replace(/&(ndash|mdash|minus);/g, '-')
+    .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&(nbsp|emsp|ensp|thinsp);/g, ' ')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/[–—−]/g, '-')
+    .replace(/\s*\}\}\s*$/, '')                 // an infobox that is not closed on its own line leaves "}}" in the last value
     .trim();
 }
 // a number in a table cell: "1,011", "538+", "14{{ref label|note|A|A}}"; not "38*" or "14+15*"
-const num = s => { const t = String(s).replace(/\{\{[^{}]*\}\}/g, '').replace(/\[[^\]]*\]/g, '').trim(); return /^\d[\d,]*\+?$/.test(t) ? parseInt(t.replace(/[,+]/g, ''), 10) : null; };
+// a number, also inside a link or a template: "[[List of …|36]]" and "{{sort|36}}" give 36; "{{birth date|1946|12|7}}" gives nothing
+const num = s => {
+  const raw = String(s).replace(/\{\{(?:sort|nts|formatnum|number)\s*\|([^{}]*)\}\}/gi, ' $1 ').replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, ' $1 ').replace(/\[\[([^\]]*)\]\]/g, ' $1 ').replace(/\{\{[^{}]*\}\}/g, ' ');
+  const m = /^\s*(\d[\d,]*\+?)\s*$/.exec(raw);
+  return m ? parseInt(m[1].replace(/[,+]/g, ''), 10) : null;
+};
 const firstNum = s => { const m = /(\d[\d,]*)/.exec(clean(s)); return m ? parseInt(m[1].replace(/,/g, ''), 10) : null; };
 // the cells of one table row (the row text without its leading |-)
 function cells(row) {
@@ -113,7 +127,7 @@ function clubTable(text) {
     });
   }
   if (!career && !clubTotal[0] && !seen) return null;
-  const same = (a, b) => !!a && a[0] === b[0] && a[1] === b[1];
+  const same = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
   const near = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) <= Math.max(2, 0.01 * b[0]) && Math.abs(a[1] - b[1]) <= Math.max(1, 0.01 * b[1]);
   let pick;
   if (seen && !skipped && (same(rows, career) || same(rows, clubTotal) || near(rows, career) || (!career && !clubTotal[0]))) pick = rows;
@@ -168,6 +182,7 @@ function templateAt(text, start) {
 }
 // the fields of a template: { name: [value, ...] } in the order they are written; pipes inside links and templates are kept
 function parseTemplate(tpl) {
+  tpl = tpl.replace(/<!--[\s\S]*?-->/g, '');   // a commented-out row must not count as a field
   let out = '', t = 0, l = 0;                 // the template's own braces are the first level
   for (let i = 0; i < tpl.length; i++) {
     const c = tpl[i], d = tpl[i + 1];
@@ -257,16 +272,17 @@ function tmStats(games) {
     else streak = 0;
   });
   const pos = {}, lines = {};
-  let cleanSheets = 0;
+  let cleanSheets = 0, posGames = 0;                                    // the matches whose position is known
   rows.forEach(r => {
     const y = +r.date.slice(0, 4);
-    if (r.pos) { pos[r.pos] = (pos[r.pos] || 0) + 1; const c = POSITIONS[r.pos][2]; lines[c] = (lines[c] || 0) + 1; }
+    if (r.pos) { pos[r.pos] = (pos[r.pos] || 0) + 1; posGames++; const c = POSITIONS[r.pos][2]; lines[c] = (lines[c] || 0) + 1; }
     if (r.pos === 1 && r.conceded === 0 && r.minutes >= 60) cleanSheets++;
   });
   const posSorted = Object.keys(pos).map(Number).sort((a, b) => pos[b] - pos[a]);
-  const posTotal = posSorted.reduce((a, k) => a + pos[k], 0) || 1;      // the matches that list a position
+  const posTotal = posGames;                                            // the matches that list a position
   // whole percentages that add up to exactly 100 (largest remainder); a position under 1% is left out
   const shares = (() => {
+    if (!posTotal) return [];
     const exact = posSorted.map(p => 100 * pos[p] / posTotal), out = exact.map(Math.floor);
     const left = 100 - out.reduce((a, x) => a + x, 0);
     exact.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(x => { out[x[1]]++; });
@@ -392,7 +408,7 @@ function buildPlayer(title, expected, wiki, tm) {
   const main = t && t.mainPos ? POSITIONS[t.mainPos] : null;
   const derived = t ? t.lines : [textPos];
   const category = expected || (main ? main[2] : textPos);
-  if (expected && derived.indexOf(expected) < 0) problems.push('position: listed as ' + expected + ', the match list says ' + derived.join('/') + (main ? ' (' + main[1] + ')' : '') + ': the listed position is used');
+  if (expected && derived.indexOf(expected) < 0) problems.push('position: listed as ' + expected + ', ' + (t ? 'the match list says ' : 'the article says ') + derived.join('/') + (main ? ' (' + main[1] + ')' : '') + ': the listed position is used');
   // titles, with the seasons they were won in
   const trophies = (tm ? tm.titles : []).map(x => [x.name, x.count, trophyKind(x.name), (x.rows || []).map(r => [seasonLabel(r[0]), r.slice(1).filter(Boolean).join(' · ').trim()])]);
   const total = kind => trophies.filter(x => x[2] === kind).reduce((a, x) => a + x[1], 0);
@@ -416,8 +432,11 @@ function buildPlayer(title, expected, wiki, tm) {
     ns: nat.name && nat.years ? [nat.name, nat.years[0], nat.years[1] === null ? to : nat.years[1]] : null,
     yr: yr, yrk: yrk
   };
-  // no figures in the article: take the matches and goals from the match list
-  if (!(p.m > 0) && t && t.matches) { p.m = t.matches; p.g = t.goals; p.cm = t.matches - nat.caps; p.cg = t.goals - nat.goals; p.sc = 'tm'; p.yr = []; p.yrk = ''; }
+  // no club figures in the article: take the matches and goals from the match list
+  // (only when the match list covers more than the national team: for old players it often lists a fraction of the club career)
+  if (!(p.cm > 0) && t && t.matches > nat.caps) { p.m = t.matches; p.g = t.goals; p.cm = t.matches - nat.caps; p.cg = t.goals - nat.goals; p.sc = 'tm'; p.yr = []; p.yrk = ''; }
+  // no club appearances anywhere (the article leaves them blank and the match list holds only some internationals): the national team alone
+  if (!(p.cm > 0)) { p.cm = 0; p.cg = 0; p.m = nat.caps; p.g = nat.goals; p.sc = 'nt'; p.yr = []; p.yrk = ''; problems.push('no club appearances in the article or the match list: the national team alone is counted'); }
   // checks
   if (!(p.m > 0)) problems.push('no matches');
   if (p.g > p.m * 9) problems.push('more goals than a match can hold');
@@ -428,16 +447,24 @@ function buildPlayer(title, expected, wiki, tm) {
 }
 
 /* ---------------- all players ---------------- */
-const dir = process.argv[2];
-if (!dir) { console.log('usage: node tools/build-players.js <dir>'); process.exit(1); }
+// With --keep, a player whose sources are not in <dir> stays as already built in src/data/players.js.
+function buildAll(dir, keep) {
 const wiki = JSON.parse(fs.readFileSync(path.join(dir, 'wiki.json'), 'utf8'));
+const outFile = path.join(__dirname, '..', 'src', 'data', 'players.js');
+const old = new Map();
+if (keep && fs.existsSync(outFile)) {
+  const m = /const PLAYERS = ([\s\S]*?);\nconst PLAYER_META = /.exec(fs.readFileSync(outFile, 'utf8'));
+  if (m) JSON.parse(m[1]).forEach(p => old.set(p.w, p));
+}
 const players = [], report = [], kinds = {};
-let noTm = [];
+let noTm = [], kept = 0;
 for (const [title, expected] of LIST) {
   const w = wiki[title];
+  const file = path.join(dir, 'tm', ((w && w.tmId) || 'none') + '.json');
+  const tm = w && w.tmId && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const oldPlayer = old.get(title);
+  if (oldPlayer && (!w || !tm)) { players.push(oldPlayer); kept++; continue; }
   if (!w) { console.error('missing article: ' + title); process.exit(1); }
-  const file = path.join(dir, 'tm', (w.tmId || 'none') + '.json');
-  const tm = w.tmId && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   if (!tm) noTm.push(title);
   const { player, problems, titleInfo } = buildPlayer(title, expected, w, tm);
   titleInfo.forEach(x => { const k = x[2] + ' | ' + x[0]; kinds[k] = (kinds[k] || 0) + 1; });
@@ -446,11 +473,12 @@ for (const [title, expected] of LIST) {
   if (problems.length) report.push(player.n + ': ' + problems.join('; '));
 }
 if (noTm.length) console.log('no Transfermarkt data for ' + noTm.length + ' players: ' + noTm.join(', '));
+if (kept) console.log('kept ' + kept + ' players as already built');
 
 const by = k => players.reduce((o, p) => { o[p[k]] = (o[p[k]] || 0) + 1; return o; }, {});
 const meta = {
   built: NOW, count: players.length, positions: by('p'), countries: Object.keys(by('c')).length,
-  scopes: { all: players.filter(p => p.sc === 'all').length, box: players.filter(p => p.sc === 'box').length, league: players.filter(p => p.sc === 'league').length, tm: players.filter(p => p.sc === 'tm').length },
+  scopes: { all: players.filter(p => p.sc === 'all').length, box: players.filter(p => p.sc === 'box').length, league: players.filter(p => p.sc === 'league').length, tm: players.filter(p => p.sc === 'tm').length, nt: players.filter(p => p.sc === 'nt').length },
   timelines: { all: players.filter(p => p.yrk === 'all').length, club: players.filter(p => p.yrk === 'club').length },
   decades: [...new Set(players.flatMap(p => p.e))].sort(),
   sources: [
@@ -461,11 +489,22 @@ const meta = {
 const out = '/* Generated by tools/build-players.js on ' + NOW + ' from the sources listed in PLAYER_META. Do not edit. */\n' +
   'const PLAYERS = ' + JSON.stringify(players) + ';\n' +
   'const PLAYER_META = ' + JSON.stringify(meta) + ';\n';
-fs.mkdirSync(path.join(__dirname, '..', 'src', 'data'), { recursive: true });
-fs.writeFileSync(path.join(__dirname, '..', 'src', 'data', 'players.js'), out);
+fs.mkdirSync(path.dirname(outFile), { recursive: true });
+fs.writeFileSync(outFile, out);
 console.log('scopes: ' + JSON.stringify(meta.scopes));
 console.log('timelines: ' + JSON.stringify(meta.timelines) + ' (all = club and country by year, club = club seasons only)');
 console.log('src/data/players.js written: ' + out.length + ' bytes, ' + players.length + ' players; ' + meta.scopes.all + ' with every competition, ' + meta.scopes.box + ' with the infobox total, ' + meta.scopes.league + ' with league and country only');
 console.log('positions: ' + JSON.stringify(meta.positions) + '; countries: ' + meta.countries + '; decades: ' + meta.decades.join(', '));
 if (report.length) console.log('check these (' + report.length + '):\n  ' + report.join('\n  '));
 if (process.argv.includes('--titles')) console.log('titles by kind:\n  ' + Object.keys(kinds).sort().map(k => k + ' ×' + kinds[k]).join('\n  '));
+}
+
+module.exports = { buildAll, buildPlayer, clean, num, firstNum, cells, tables, section, subSection, careerSection, clubTable, nationalTable, teamCode,
+  infobox, fields, numbered, years, YOUTH, countryOf, positionFromText, tmStats, POSITIONS, trophyKind, seasonLabel, euro, isoDate };
+
+if (require.main === module) {
+  const dir = process.argv[2];
+  if (!dir || dir.startsWith('--')) { console.log('usage: node tools/build-players.js <dir> [--keep] [--titles]'); process.exit(1); }
+  buildAll(dir, process.argv.includes('--keep'));
+}
+

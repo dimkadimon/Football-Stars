@@ -45,7 +45,7 @@ const n = PLAYERS.length;
   PLAYERS.forEach(p => {
     if (!['A', 'M', 'D', 'G'].includes(p.p)) bad.push(p.n + ': position ' + p.p);
     if (!p.sp || !p.sp.length) bad.push(p.n + ': no clubs');
-    if (!p.pp || !p.pp.length || p.pp.reduce((a, x) => a + x[1], 0) !== 100) bad.push(p.n + ': position shares do not add up to 100');
+    if (p.tm != null && p.pp && p.pp.length && p.pp.reduce((a, x) => a + x[1], 0) !== 100) bad.push(p.n + ': position shares do not add up to 100');   // no shares at all when no match lists a position
     (p.tr || []).forEach(t => { if (t.length !== 4 || !Array.isArray(t[3]) || t[3].length !== t[1]) bad.push(p.n + ': trophy row ' + t[0]); });
     if (p.yr && p.yr.length > 1) {
       const sm = p.yr.reduce((a, y) => a + y[1], 0), sg = p.yr.reduce((a, y) => a + y[2], 0);
@@ -89,12 +89,20 @@ const n = PLAYERS.length;
   await page.click('#pos button[data-pos="all"]');
   await page.selectOption('#sort', 'm');
 
-  // every country of the FIFA top 30 (November 2026) has a player, and the country list is in alphabetical order
-  const top30 = ['Spain', 'Argentina', 'France', 'England', 'Portugal', 'Brazil', 'Morocco', 'Belgium', 'Netherlands', 'Colombia', 'Germany', 'Switzerland', 'Mexico', 'Italy', 'Croatia', 'United States', 'Japan', 'Senegal', 'Norway', 'Uruguay', 'Denmark', 'Austria', 'Iran', 'Ecuador', 'Canada', 'Egypt', 'Australia', 'Ivory Coast', 'Nigeria', 'South Korea'];
-  const names = await page.$$eval('#country option', os => os.map(o => o.textContent.replace(/ \(\d+\)$/, '')).slice(1));
+  // every country of the FIFA top 60 (December 2026) has at least 20 players, and the country list is in alphabetical order
+  const top60 = [['ESP', 'Spain'], ['ARG', 'Argentina'], ['FRA', 'France'], ['ENG', 'England'], ['POR', 'Portugal'], ['BRA', 'Brazil'], ['MAR', 'Morocco'], ['BEL', 'Belgium'], ['NED', 'Netherlands'], ['COL', 'Colombia'], ['GER', 'Germany'], ['SUI', 'Switzerland'],
+    ['MEX', 'Mexico'], ['ITA', 'Italy'], ['CRO', 'Croatia'], ['USA', 'United States'], ['JPN', 'Japan'], ['SEN', 'Senegal'], ['NOR', 'Norway'], ['URU', 'Uruguay'], ['DEN', 'Denmark'], ['AUT', 'Austria'], ['IRN', 'Iran'], ['ECU', 'Ecuador'], ['CAN', 'Canada'],
+    ['EGY', 'Egypt'], ['AUS', 'Australia'], ['CIV', 'Ivory Coast'], ['NGA', 'Nigeria'], ['KOR', 'South Korea'], ['PAR', 'Paraguay'], ['ALG', 'Algeria'], ['TUR', 'Turkey'], ['SWE', 'Sweden'], ['RUS', 'Russia'], ['UKR', 'Ukraine'], ['HUN', 'Hungary'], ['POL', 'Poland'],
+    ['COD', 'DR Congo'], ['GRE', 'Greece'], ['WAL', 'Wales'], ['CMR', 'Cameroon'], ['MLI', 'Mali'], ['SCO', 'Scotland'], ['PAN', 'Panama'], ['SRB', 'Serbia'], ['SVK', 'Slovakia'], ['RSA', 'South Africa'], ['SVN', 'Slovenia'], ['VEN', 'Venezuela'], ['CHI', 'Chile'],
+    ['PER', 'Peru'], ['CZE', 'Czech Republic'], ['KSA', 'Saudi Arabia'], ['CRC', 'Costa Rica'], ['IRL', 'Republic of Ireland'], ['BIH', 'Bosnia and Herzegovina'], ['ROU', 'Romania'], ['BFA', 'Burkina Faso'], ['UZB', 'Uzbekistan']];
+  const opts = await page.$$eval('#country option', os => os.slice(1).map(o => ({ code: o.value, name: o.textContent.replace(/ \(\d+\)$/, '') })));
+  const names = opts.map(o => o.name);
   const sorted = names.slice().sort((x, y) => x.localeCompare(y));
-  check(top30.every(n => names.includes(n)) && names.includes('Russia') && names.join() === sorted.join() && names.indexOf('Germany') < names.indexOf('Ghana'),
-    'all ' + top30.length + ' top-ranked countries have a player, and the country list is alphabetical (' + names.length + ' countries, Germany at ' + (names.indexOf('Germany') + 1) + ')');
+  const few = top60.filter(([c]) => PLAYERS.filter(p => p.c === c).length < 20).map(([c, n]) => n + ' ' + PLAYERS.filter(p => p.c === c).length);
+  const misnamed = top60.filter(([c, n]) => { const o = opts.find(x => x.code === c); return !o || o.name !== n; }).map(([c, n]) => n);
+  const least = Math.min(...top60.map(([c]) => PLAYERS.filter(p => p.c === c).length));
+  check(few.length === 0 && misnamed.length === 0 && names.join() === sorted.join() && names.indexOf('Germany') < names.indexOf('Ghana'),
+    'all ' + top60.length + ' top-ranked countries have at least 20 players (the smallest has ' + least + '), and the country list is alphabetical (' + names.length + ' countries, Germany at ' + (names.indexOf('Germany') + 1) + ')' + (few.length ? ' — too few: ' + few.join(', ') : '') + (misnamed.length ? ' — other names: ' + misnamed.join(', ') : ''));
 
   // era filter
   await page.click('#eras button[data-era="1990"]');
@@ -129,9 +137,13 @@ const n = PLAYERS.length;
     const sb = document.querySelector('#searchbox').getBoundingClientRect(), sg = document.querySelector('#sug').getBoundingClientRect(), sug = document.querySelector('#sug');
     const tops = Array.from(sug.querySelectorAll('button')).map(b => Math.round(b.getBoundingClientRect().top));
     const flags = Array.from(sug.querySelectorAll('.flag svg')).map(f => Math.round(f.getBoundingClientRect().width));
-    return { under: sg.top >= sb.bottom, fits: tops.every(t => t >= sg.top && t <= sg.bottom), stacked: tops.every((t, i) => i === 0 || t > tops[i - 1]), height: Math.round(sg.height), n: tops.length, flags };
+    const rows = Array.from(sug.querySelectorAll('button')).map(b => b.getBoundingClientRect());
+    // the first row starts inside the box; a long list scrolls at its fixed height, so the last row may be cut off
+    const fits = rows.length > 0 && rows[0].top >= sg.top && rows[0].bottom <= sg.bottom + 1;
+    return { under: sg.top >= sb.bottom, fits,
+      scrolls: sug.scrollHeight > sug.clientHeight, stacked: tops.every((t, i) => i === 0 || t > tops[i - 1]), height: Math.round(sg.height), n: tops.length, flags };
   });
-  check(box.under && box.fits && box.stacked && box.height > 40 * box.n && box.flags.length > 0 && box.flags.every(w => w > 5 && w <= 30), 'the suggestion list opens under the search box with one row per suggestion and a small flag');
+  check(box.under && box.fits && box.stacked && box.height > 40 * Math.min(box.n, 4) && box.flags.length > 0 && box.flags.every(w => w > 5 && w <= 30), 'the suggestion list opens under the search box, one row per suggestion and a small flag' + (box.scrolls ? ', scrolling when it is long' : ''));
   await page.click('#qclear');
   check(await count() === n && (await page.inputValue('#q')) === '' && (await page.isHidden('#sug')), 'clearing the search restores the full list of ' + n);
 
@@ -195,7 +207,7 @@ const n = PLAYERS.length;
   const gkGoals = PLAYERS.filter(p => p.p === 'G' && p.g > 0).length;
   check(b.length === Math.min(25, gkGoals) && b.every(x => x.v > 0), 'goalkeepers ranked by goals show only those who scored (' + b.length + ' of ' + gkGoals + ')');
   await page.click('#pos button[data-pos="all"]');
-  await page.selectOption('#country', 'URU');   // six Uruguayans, none has won the Ballon d'Or
+  await page.selectOption('#country', 'URU');   // no Uruguayan has won the Ballon d'Or
   await page.selectOption('#sort', 'bd');
   check(await page.isVisible('#empty') && (await page.textContent('#empty-title')) === 'No player has a value for this statistic.' && !(await page.isVisible('#leaders')) && (await page.$$eval('#chart .bar-row', e => e.length)) === 0, 'a ranking with nothing to show says so');
   await page.selectOption('#country', 'all');
@@ -240,10 +252,15 @@ const n = PLAYERS.length;
   check(cardTop.scroll === 0 && cardTop.top >= 0 && cardTop.bottom <= 900, 'a card opens at the top and fits the window (' + JSON.stringify(cardTop) + ')');
 
   // the other kinds of card
-  const noData = PLAYERS.find(p => p.tm == null), noTitles = PLAYERS.find(p => !p.tr || !p.tr.length), thin = PLAYERS.find(p => p.tm != null && p.tm < 0.6 * p.m);
+  const noData = PLAYERS.filter(p => p.tm == null), noTitles = PLAYERS.find(p => !p.tr || !p.tr.length), thin = PLAYERS.find(p => p.tm != null && p.tm < 0.6 * p.m);
   const league = PLAYERS.find(p => p.sc === 'league' || p.sc === 'box'), noTime = PLAYERS.find(p => !p.yr || p.yr.length < 2);
   const clubTime = PLAYERS.find(p => p.yrk === 'club' && p.yr && p.yr.length > 1);
-  check(noData == null, 'every player has match-list data');
+  check(noData.length === 1 && noData.every(p => p.t == null && p.m > 0 && p.sp.length > 0 && p.pq === 0), 'the player without a Transfermarkt profile has no match-list data, but his Wikipedia figures (' + noData.map(p => p.n + ' ' + p.m).join(', ') + ')');
+  if (noData.length) {
+    await open(noData[0].id);
+    check((await page.textContent('#m-body')).includes('No match list was available') && await page.isHidden('#m-tm') && await page.isVisible('#m-wiki') && (await page.$$eval('#m-body .tile', e => e.length)) >= 2,
+      noData[0].n + ': a card without a match list says so and links to Wikipedia only');
+  }
   const streak = PLAYERS.find(p => p.lsd && p.lsd[0] && p.lsd[1]);
   await open(streak.id);
   const streakText = await page.$$eval('#m-body .tile', els => (els.find(e => /Scoring streak/.test(e.textContent)) || {}).textContent || '');

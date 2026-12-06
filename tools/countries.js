@@ -16,7 +16,7 @@ const CODES = {
   'Lithuania': 'LTU', 'Latvia': 'LVA', 'Estonia': 'EST',
   'Egypt': 'EGY', 'Morocco': 'MAR', 'Algeria': 'ALG', 'Tunisia': 'TUN', 'Libya': 'LBY', 'Nigeria': 'NGA', 'Ghana': 'GHA',
   "Ivory Coast": 'CIV', "Côte d'Ivoire": 'CIV', 'Senegal': 'SEN', 'Cameroon': 'CMR', 'Mali': 'MLI', 'Guinea': 'GUI', 'Burkina Faso': 'BFA',
-  'Togo': 'TOG', 'Benin': 'BEN', 'Niger': 'NIG', 'Chad': 'CHA', 'Congo': 'CGO', 'DR Congo': 'COD', 'Angola': 'ANG', 'Zambia': 'ZAM',
+  'Togo': 'TOG', 'Benin': 'BEN', 'Niger': 'NIG', 'Chad': 'CHA', 'Congo': 'CGO', 'DR Congo': 'COD', 'Congo DR': 'COD', 'Democratic Republic of the Congo': 'COD', 'Angola': 'ANG', 'Zambia': 'ZAM',
   'Zimbabwe': 'ZIM', 'South Africa': 'RSA', 'Kenya': 'KEN', 'Uganda': 'UGA', 'Tanzania': 'TAN', 'Ethiopia': 'ETH', 'Rwanda': 'RWA',
   'Burundi': 'BDI', 'Mozambique': 'MOZ', 'Malawi': 'MWI', 'Botswana': 'BOT', 'Namibia': 'NAM', 'Madagascar': 'MAD', 'Mauritius': 'MRI',
   'Comoros': 'COM', 'Cape Verde': 'CPV', 'Guinea-Bissau': 'GNB', 'Equatorial Guinea': 'EQG', 'Sierra Leone': 'SLE', 'Liberia': 'LBR',

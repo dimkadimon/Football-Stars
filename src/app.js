@@ -376,12 +376,15 @@ function openPlayer(id, fromHash, keepNav) {
   $('#m-name').textContent = p.n;
   $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + (nowClub(p) ? '<span class="nowclub">Now at <b>' + esc(nowClub(p)) + '</b></span>' : '');
   $('#m-wiki').href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'));
-  $('#m-tm').href = 'https://www.transfermarkt.com/-/profil/spieler/' + encodeURIComponent(p.t);
+  // a few players have no Transfermarkt profile: the link is left out
+  const tmLink = $('#m-tm');
+  tmLink.hidden = !p.t;
+  if (p.t) tmLink.href = 'https://www.transfermarkt.com/-/profil/spieler/' + encodeURIComponent(p.t);
 
   const s = STAT[state.sort];
   const tiles = [];
-  tiles.push(tile('Matches', nf(p.m), nf(p.cm) + ' club + ' + nf(p.im) + ' country', s.k === 'm'));
-  tiles.push(tile('Goals', nf(p.g), nf(p.cg) + ' club + ' + nf(p.ig) + ' country', s.k === 'g'));
+  tiles.push(tile('Matches', nf(p.m), p.cm > 0 ? nf(p.cm) + ' club + ' + nf(p.im) + ' country' : 'the national team', s.k === 'm'));
+  tiles.push(tile('Goals', nf(p.g), p.cm > 0 ? nf(p.cg) + ' club + ' + nf(p.ig) + ' country' : 'the national team', s.k === 'g'));
   if (p.a != null) tiles.push(tile('Assists', nf(p.a), '', s.k === 'a'));
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
   if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + '–' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
@@ -397,7 +400,8 @@ function openPlayer(id, fromHash, keepNav) {
   const cover = hasData(p) && p.m ? Math.round(100 * p.tm / p.m) : 0;
   if (!hasData(p)) notes += '<div class="note info">No match list was available for this player, so assists, hat-tricks and the other match-list statistics are empty.</div>';
   else {
-    if (p.sc !== 'all' && p.sc !== 'tm') notes += '<div class="note">Matches and goals are the infobox totals of the article (league matches, sometimes with state leagues) plus the national team. No complete all-competitions career table was found, so cup and continental matches may be missing.</div>';
+    if (p.sc === 'nt') notes += '<div class="note">The article gives no club appearances for this player, so the figures are the national team alone.</div>';
+    else if (p.sc !== 'all' && p.sc !== 'tm') notes += '<div class="note">Matches and goals are the infobox totals of the article (league matches, sometimes with state leagues) plus the national team. No complete all-competitions career table was found, so cup and continental matches may be missing.</div>';
     if (p.tm < 0.6 * p.m) notes += '<div class="note">The match list behind assists, hat-tricks, the scoring streak, penalties and minutes holds about ' + cover + '% of the career matches, so those figures are a floor, not a career total.</div>';
     else notes += '<div class="note info">Assists, hat-tricks, the scoring streak, penalties and minutes are counted in the player\'s Transfermarkt match list, which ' + (cover >= 98 ? 'covers the whole career.' : 'holds about ' + cover + '% of the career matches.');
   }
@@ -826,17 +830,23 @@ function setupQuiz() {
 
 /* ------------------------------------------------------------------ about */
 function renderAbout() {
-  const leagueOnly = PLAYERS.filter(p => p.sc !== 'all' && p.sc !== 'tm');
+  const natOnly = PLAYERS.filter(p => p.sc === 'nt');
+  const leagueOnly = PLAYERS.filter(p => p.sc !== 'all' && p.sc !== 'tm' && p.sc !== 'nt');
   const withData = PLAYERS.filter(hasData);
+  const noData = PLAYERS.filter(p => !hasData(p));
+  const someNames = (list, k) => list.slice(0, k).map(p => esc(p.n)).join(', ') + (list.length > k ? ' and ' + (list.length - k) + ' more' : '');
   const thin = withData.filter(p => p.tm < 0.6 * p.m).sort((a, b) => a.tm / a.m - b.tm / b.m);
   const pct = p => Math.round(100 * p.tm / p.m) + '%';
   const tl = META.timelines || { all: 0, club: 0 };
   $('#coverage').innerHTML =
-    '<li><b>Matches and goals</b> come from Wikipedia: the career-statistics table (every senior club competition) plus the senior national team from the infobox. For <b>' + (PLAYERS.length - leagueOnly.length) + '</b> players the table covers every competition. For <b>' + leagueOnly.length + '</b> the article has no such table, or its table is less complete than the infobox' +
-    (leagueOnly.length ? ' (' + leagueOnly.map(p => esc(p.n)).join(', ') + ')' : '') + ', so their matches and goals are the infobox totals — league matches, sometimes with state leagues — plus the national team; cup and continental matches may be missing. The player card says which case applies. Where the article\'s own total row disagrees with its season rows by a match or two, the season rows are used, so that the year-by-year figures add up to the total on the card.</li>' +
+    '<li><b>Matches and goals</b> come from Wikipedia: the career-statistics table (every senior club competition) plus the senior national team from the infobox. For <b>' + (PLAYERS.length - leagueOnly.length - natOnly.length) + '</b> players the table covers every competition. For <b>' + leagueOnly.length + '</b> the article has no such table, or its table is less complete than the infobox' +
+    (leagueOnly.length ? ' (' + someNames(leagueOnly, 8) + ')' : '') + ', so their matches and goals are the infobox totals — league matches, sometimes with state leagues — plus the national team; cup and continental matches may be missing.' +
+    (natOnly.length ? ' For <b>' + natOnly.length + '</b> the article gives no club appearances at all' + (natOnly.length ? ' (' + someNames(natOnly, 8) + ')' : '') + ', so only the national team is counted.' : '') +
+    ' The player card says which case applies. Where the article\'s own total row disagrees with its season rows by a match or two, the season rows are used, so that the year-by-year figures add up to the total on the card.</li>' +
     '<li><b>Assists, hat-tricks, scoring streak, clean sheets, penalties and minutes</b> are counted in the matches of the player\'s Transfermarkt match list. The lists are complete for recent players and thin for older ones' +
     (thin.length ? ': ' + thin.slice(0, 5).map(p => esc(p.n) + ' has ' + pct(p)).join(', ') + (thin.length > 5 ? ' and ' + (thin.length - 5) + ' more' : '') : '') +
-    '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.</li>' +
+    '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.' +
+    (noData.length ? ' <b>' + noData.length + '</b> players have no Transfermarkt profile (' + someNames(noData, 8) + '): their cards show the Wikipedia figures alone.' : '') + '</li>' +
     '<li><b>Penalties</b> are penalty kicks, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
     '<li><b>Market value</b> is the figure Transfermarkt shows on the player\'s profile, downloaded on ' + niceDate(META.built || '') + '; the card gives the date the figure was last set. It is a snapshot, not a history. Players the site lists without a value — most retired players — are left out of the ranking.</li>' +
     '<li><b>Titles</b> follow Transfermarkt\'s titles page. Youth titles, second-tier titles and Olympic medals are left out. Click a title on the card for the years it was won. A zero can mean “none in the list” rather than “none in the career”.</li>' +
