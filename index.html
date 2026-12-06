@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Football Stars — MIT Licence, see LICENSE. Built 2026-12-05 from src/ by tools/build.js -->
+<!-- Football Stars — MIT Licence, see LICENSE. Built 2026-12-06 from src/ by tools/build.js -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -162,9 +162,9 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .empty { padding: 34px 16px; text-align: center; color: var(--muted); }
 
 /* ---------- player card ---------- */
-.modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(2, 8, 5, .72); backdrop-filter: blur(4px); }
+.modal { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100dvh; z-index: 60; display: flex; overflow: auto; padding: 16px; background: rgba(2, 8, 5, .72); backdrop-filter: blur(4px); }
 .modal[hidden] { display: none; }
-.sheet { width: min(880px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--bg2); border: 1px solid var(--line2); border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.sheet { width: min(880px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); max-height: 100%; margin: auto; overflow: auto; background: var(--bg2); border: 1px solid var(--line2); border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
 .sheet .head { display: flex; gap: 16px; align-items: center; padding: 20px 22px 16px; background: linear-gradient(180deg, rgba(198, 244, 50, .10), transparent); border-bottom: 1px solid var(--line); }
 .sheet .head h2 { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 850; letter-spacing: -.4px; }
 .sheet .head .meta { color: var(--muted); font-size: 13.5px; margin-top: 5px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -360,7 +360,7 @@ button.trophy:hover { border-color: var(--accent2); }
       </g>
     </svg>
     <div class="wrap">
-      <h1>Every number of <em><span id="hero-count">300</span> careers</em>, one page.</h1>
+      <h1>Football player <em>statistics</em></h1>
       <p>Pick a statistic to see who leads it, filter by position, decade and country, open a player for the career timeline and the trophy cabinet, and put any two players side by side.</p>
       <div class="facts" id="facts"></div>
     </div>
@@ -405,8 +405,8 @@ button.trophy:hover { border-color: var(--accent2); }
       </div>
     </div>
     <div class="empty" id="empty" hidden>
-      <p><b>No player matches these filters.</b></p>
-      <p>Try another decade, another position, or clear the search.</p>
+      <p><b id="empty-title">No player matches these filters.</b></p>
+      <p id="empty-hint">Try another decade, another position, or clear the search.</p>
       <button class="btn" id="empty-reset" type="button">Reset filters</button>
     </div>
   </div>
@@ -471,7 +471,7 @@ button.trophy:hover { border-color: var(--accent2); }
 
       <h2>Finding a player</h2>
       <ul>
-        <li><b>Sort by.</b> Choose a statistic and the page shows the top 25 of it, with a podium for the three leaders. Players with the same value share a rank. Players without a value for that statistic are left out.</li>
+        <li><b>Sort by.</b> Choose a statistic and the page shows the top 25 of it, with a podium for the three leaders. Players with the same value share a rank. Players without a value, or with a value of zero, are left out.</li>
         <li><b>Position.</b> Every player is filed under one position: attacker, midfielder, defender or goalkeeper. The coloured tag is that position.</li>
         <li><b>Era.</b> The decade chips are the decades of the player's career, from the first year to the last. Choose <b>1990s</b> and you get everyone who played at any point in the 1990s; choose <b>1990s</b> and <b>2000s</b> together and you get everyone who played in either. The chips combine as "any of".</li>
         <li><b>Country</b> is the national team the player represented; West Germany counts as Germany. Typing a country name in the search box — “Russia”, “Portugal”, “USA” — filters the list to that country.</li>
@@ -489,16 +489,16 @@ button.trophy:hover { border-color: var(--accent2); }
         <tbody>
           <tr><td data-l="Statistic"><b>Matches</b></td><td data-l="What it is">Senior club matches in every competition plus national-team matches. Friendly matches are not counted unless a source lists them as official. The card splits the figure into club and country.</td><td data-l="Source">Wikipedia career tables and infoboxes</td></tr>
           <tr><td data-l="Statistic"><b>Goals</b></td><td data-l="What it is">Goals in the same matches.</td><td data-l="Source">Wikipedia</td></tr>
-          <tr><td data-l="Statistic"><b>Assists</b></td><td data-l="What it is">Goal assists in the matches of the player's match list.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Assists</b></td><td data-l="What it is">Goal assists.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Hat-tricks</b></td><td data-l="What it is">Matches in which the player scored three or more goals.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Scoring streak</b></td><td data-l="What it is">The longest run of consecutive matches with at least one goal. The card gives the dates and the goals in that run.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Tackles won</b></td><td data-l="What it is">Tackles won in the match list. Older seasons have no tackle data, so the figure covers only the seasons from the first one with tackle data (the card gives that season). For most players it is a recent-seasons figure, not a career total; players whose list has no tackle data at all have no value here.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Tackles won</b></td><td data-l="What it is">Tackles won. Older seasons have no tackle data, so the figure covers only the seasons from the first one with tackle data (the card gives that season). For most players it is a recent-seasons figure, not a career total; players whose list has no tackle data at all have no value here.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Ballon d'Or</b></td><td data-l="What it is">Ballon d'Or awards won.</td><td data-l="Source">Transfermarkt titles</td></tr>
           <tr><td data-l="Statistic"><b>Individual awards</b></td><td data-l="What it is">Other individual trophies: Footballer of the Year, Golden Boot, The Best, Golden Boy, league top-scorer awards and the like. The Ballon d'Or is not counted again here.</td><td data-l="Source">Transfermarkt titles</td></tr>
           <tr><td data-l="Statistic"><b>Team trophies</b></td><td data-l="What it is">Senior team titles: leagues, domestic cups and super cups, continental cups, the World Cup, continental championships and the FIFA Club World Cup. Youth titles, second-tier titles and Olympic medals are left out.</td><td data-l="Source">Transfermarkt titles</td></tr>
-          <tr><td data-l="Statistic"><b>Clean sheets</b></td><td data-l="What it is">Goalkeepers only: matches in the match list with at least 60 minutes played and no goal conceded.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Minutes</b></td><td data-l="What it is">Minutes played in the match list.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Penalties</b></td><td data-l="What it is">Penalty kicks scored in the match list, shoot-outs not counted. The card gives the attempts and the share scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Clean sheets</b></td><td data-l="What it is">Goalkeepers only: matches with at least 60 minutes played and no goal conceded.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Minutes</b></td><td data-l="What it is">Minutes played.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Penalties</b></td><td data-l="What it is">Penalty kicks scored, shoot-outs not counted. The card gives the attempts and the share scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Penalty accuracy</b></td><td data-l="What it is">Penalties scored as a share of the attempts, for players with at least 20 penalties scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
         </tbody>
       </table>
@@ -923,7 +923,6 @@ function chooseSuggestion(btn) {
 
 /* ------------------------------------------------------------------ players view */
 function buildControls() {
-  $('#hero-count').textContent = PLAYERS.length;
   const decades = META.decades;
   $('#facts').innerHTML =
     '<span class="fact"><b>' + PLAYERS.length + '</b> players</span>' +
@@ -1008,7 +1007,7 @@ function renderPlayers() {
   $('#count').innerHTML = '<b>' + list.length + '</b> of ' + PLAYERS.length + ' players';
 
   // the leaders of the chosen statistic under the filters
-  const leaders = list.filter(p => s.get(p) != null).sort((a, b) => s.get(b) - s.get(a) || a.n.localeCompare(b.n));
+  const leaders = list.filter(p => s.get(p) > 0).sort((a, b) => s.get(b) - s.get(a) || a.n.localeCompare(b.n));
   const max = leaders.length ? s.get(leaders[0]) : 0;
   const cq = countryQuery(key(state.q));
   const scope = (state.pos === 'all' ? 'all positions' : POS[state.pos].many.toLowerCase()) +
@@ -1033,8 +1032,11 @@ function renderPlayers() {
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
       '<span class="track"><i style="width:' + (max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
   }).join('');
-  $('#empty').hidden = list.length > 0;
-  $('#leaders').hidden = list.length === 0;
+  const none = list.length === 0, noValues = !none && leaders.length === 0;
+  $('#empty').hidden = !(none || noValues);
+  $('#leaders').hidden = none || noValues;
+  $('#empty-title').textContent = none ? 'No player matches these filters.' : 'No player has a value for this statistic.';
+  $('#empty-hint').textContent = none ? 'Try another decade, another position, or clear the search.' : 'Players with a value of zero are left out of the ranking. Choose another statistic or widen the filters.';
 }
 
 function renderAll() {
@@ -1079,7 +1081,7 @@ function openPlayer(id, fromHash) {
   const tiles = [];
   tiles.push(tile('Matches', nf(p.m), nf(p.cm) + ' club + ' + nf(p.im) + ' country', s.k === 'm'));
   tiles.push(tile('Goals', nf(p.g), nf(p.cg) + ' club + ' + nf(p.ig) + ' country', s.k === 'g'));
-  if (p.a != null) tiles.push(tile('Assists', nf(p.a), 'in the match list', s.k === 'a'));
+  if (p.a != null) tiles.push(tile('Assists', nf(p.a), '', s.k === 'a'));
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
   if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + ' – ' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
   if (p.ty) tiles.push(tile('Tackles won', nf(p.tw), 'of ' + nf(p.tk) + ', since ' + p.ty, s.k === 'tw'));
@@ -1133,6 +1135,7 @@ function openPlayer(id, fromHash) {
 
   $('#m-body').innerHTML = '<div class="tiles">' + tiles.join('') + '</div>' + notes + careerHtml(p) + posHtml + timeHtml + trophyHtml;
   $('#modal').hidden = false;
+  $('#sheet').scrollTop = 0;
   document.body.style.overflow = 'hidden';
   if (!fromHash) writeHash();
   updateNav();
@@ -1417,9 +1420,9 @@ function renderAbout() {
     (thin.length ? ': ' + thin.slice(0, 5).map(p => esc(p.n) + ' has ' + pct(p)).join(', ') + (thin.length > 5 ? ' and ' + (thin.length - 5) + ' more' : '') : '') +
     '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.</li>' +
     '<li><b>Tackles</b> are missing from the older seasons of the match lists: ' + PLAYERS.filter(p => p.ty).length + ' players have tackle data at all, and the earliest season is ' + (isFinite(tackleFrom) ? tackleFrom : 2012) + '. The figure covers the seasons from the first one with tackle data for that player (the card gives the year), so it cannot be compared with matches or goals. A player without tackle data has no value in the tackles ranking.</li>' +
-    '<li><b>Penalties</b> are penalty kicks in the match list, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
+    '<li><b>Penalties</b> are penalty kicks, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
     '<li><b>Titles</b> follow Transfermarkt\'s titles page. Youth titles, second-tier titles and Olympic medals are left out. Click a title on the card for the years it was won. A zero can mean “none in the list” rather than “none in the career”.</li>' +
-    '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches in the match list were split between the detailed positions.</li>' +
+    '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches were split between the detailed positions.</li>' +
     '<li><b>The year-by-year chart</b> is shown for <b>' + (tl.all + tl.club) + '</b> of ' + PLAYERS.length + ' players: for ' + tl.all + ' it has club and national-team matches by year, for ' + tl.club + ' the club seasons only. It is left out when the article\'s season rows do not add up to the total, so that it never contradicts the numbers on the card.</li>';
 
   const extra = { name: 'Wikidata', url: 'https://www.wikidata.org', licence: 'CC0', for: 'Transfermarkt identifiers, birth dates and citizenships' };

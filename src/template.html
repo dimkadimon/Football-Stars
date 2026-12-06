@@ -49,7 +49,7 @@
       </g>
     </svg>
     <div class="wrap">
-      <h1>Every number of <em><span id="hero-count">300</span> careers</em>, one page.</h1>
+      <h1>Football player <em>statistics</em></h1>
       <p>Pick a statistic to see who leads it, filter by position, decade and country, open a player for the career timeline and the trophy cabinet, and put any two players side by side.</p>
       <div class="facts" id="facts"></div>
     </div>
@@ -94,8 +94,8 @@
       </div>
     </div>
     <div class="empty" id="empty" hidden>
-      <p><b>No player matches these filters.</b></p>
-      <p>Try another decade, another position, or clear the search.</p>
+      <p><b id="empty-title">No player matches these filters.</b></p>
+      <p id="empty-hint">Try another decade, another position, or clear the search.</p>
       <button class="btn" id="empty-reset" type="button">Reset filters</button>
     </div>
   </div>
@@ -160,7 +160,7 @@
 
       <h2>Finding a player</h2>
       <ul>
-        <li><b>Sort by.</b> Choose a statistic and the page shows the top 25 of it, with a podium for the three leaders. Players with the same value share a rank. Players without a value for that statistic are left out.</li>
+        <li><b>Sort by.</b> Choose a statistic and the page shows the top 25 of it, with a podium for the three leaders. Players with the same value share a rank. Players without a value, or with a value of zero, are left out.</li>
         <li><b>Position.</b> Every player is filed under one position: attacker, midfielder, defender or goalkeeper. The coloured tag is that position.</li>
         <li><b>Era.</b> The decade chips are the decades of the player's career, from the first year to the last. Choose <b>1990s</b> and you get everyone who played at any point in the 1990s; choose <b>1990s</b> and <b>2000s</b> together and you get everyone who played in either. The chips combine as "any of".</li>
         <li><b>Country</b> is the national team the player represented; West Germany counts as Germany. Typing a country name in the search box — “Russia”, “Portugal”, “USA” — filters the list to that country.</li>
@@ -178,16 +178,16 @@
         <tbody>
           <tr><td data-l="Statistic"><b>Matches</b></td><td data-l="What it is">Senior club matches in every competition plus national-team matches. Friendly matches are not counted unless a source lists them as official. The card splits the figure into club and country.</td><td data-l="Source">Wikipedia career tables and infoboxes</td></tr>
           <tr><td data-l="Statistic"><b>Goals</b></td><td data-l="What it is">Goals in the same matches.</td><td data-l="Source">Wikipedia</td></tr>
-          <tr><td data-l="Statistic"><b>Assists</b></td><td data-l="What it is">Goal assists in the matches of the player's match list.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Assists</b></td><td data-l="What it is">Goal assists.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Hat-tricks</b></td><td data-l="What it is">Matches in which the player scored three or more goals.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Scoring streak</b></td><td data-l="What it is">The longest run of consecutive matches with at least one goal. The card gives the dates and the goals in that run.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Tackles won</b></td><td data-l="What it is">Tackles won in the match list. Older seasons have no tackle data, so the figure covers only the seasons from the first one with tackle data (the card gives that season). For most players it is a recent-seasons figure, not a career total; players whose list has no tackle data at all have no value here.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Tackles won</b></td><td data-l="What it is">Tackles won. Older seasons have no tackle data, so the figure covers only the seasons from the first one with tackle data (the card gives that season). For most players it is a recent-seasons figure, not a career total; players whose list has no tackle data at all have no value here.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Ballon d'Or</b></td><td data-l="What it is">Ballon d'Or awards won.</td><td data-l="Source">Transfermarkt titles</td></tr>
           <tr><td data-l="Statistic"><b>Individual awards</b></td><td data-l="What it is">Other individual trophies: Footballer of the Year, Golden Boot, The Best, Golden Boy, league top-scorer awards and the like. The Ballon d'Or is not counted again here.</td><td data-l="Source">Transfermarkt titles</td></tr>
           <tr><td data-l="Statistic"><b>Team trophies</b></td><td data-l="What it is">Senior team titles: leagues, domestic cups and super cups, continental cups, the World Cup, continental championships and the FIFA Club World Cup. Youth titles, second-tier titles and Olympic medals are left out.</td><td data-l="Source">Transfermarkt titles</td></tr>
-          <tr><td data-l="Statistic"><b>Clean sheets</b></td><td data-l="What it is">Goalkeepers only: matches in the match list with at least 60 minutes played and no goal conceded.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Minutes</b></td><td data-l="What it is">Minutes played in the match list.</td><td data-l="Source">Transfermarkt match logs</td></tr>
-          <tr><td data-l="Statistic"><b>Penalties</b></td><td data-l="What it is">Penalty kicks scored in the match list, shoot-outs not counted. The card gives the attempts and the share scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Clean sheets</b></td><td data-l="What it is">Goalkeepers only: matches with at least 60 minutes played and no goal conceded.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Minutes</b></td><td data-l="What it is">Minutes played.</td><td data-l="Source">Transfermarkt match logs</td></tr>
+          <tr><td data-l="Statistic"><b>Penalties</b></td><td data-l="What it is">Penalty kicks scored, shoot-outs not counted. The card gives the attempts and the share scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
           <tr><td data-l="Statistic"><b>Penalty accuracy</b></td><td data-l="What it is">Penalties scored as a share of the attempts, for players with at least 20 penalties scored.</td><td data-l="Source">Transfermarkt match logs</td></tr>
         </tbody>
       </table>

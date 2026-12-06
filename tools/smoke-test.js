@@ -141,20 +141,33 @@ const n = PLAYERS.length;
   for (const k of statKeys) {
     await page.selectOption('#sort', k);
     b = await bars();
-    const withValue = PLAYERS.filter(p => GET[k](p) != null);
+    const withValue = PLAYERS.filter(p => GET[k](p) > 0);
     const want = top(PLAYERS, k);
     const desc = b.every((x, i) => i === 0 || x.v <= b[i - 1].v);
     const ranks = await page.$$eval('#chart .rk', els => els.map(e => +e.textContent));
     const ties = b.every((x, i) => i === 0 || (x.v === b[i - 1].v ? ranks[i] === ranks[i - 1] : ranks[i] === i + 1));
-    check(desc && b.length === Math.min(25, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n && ties,
+    check(desc && b.every(x => x.v > 0) && b.length === Math.min(25, withValue.length) && Math.abs(b[0].v - GET[k](want)) < 0.06 && b[0].name === want.n && ties,
       'rank by ' + k + ': ' + want.n + ' leads with ' + b[0].v + ' (' + withValue.length + ' players have a value)');
   }
+  await page.selectOption('#sort', 'm');
+  // zero is not a result: goalkeepers with no goals are left out, and a ranking with no values at all says so
+  await page.click('#pos button[data-pos="G"]');
+  await page.selectOption('#sort', 'g');
+  b = await bars();
+  const gkGoals = PLAYERS.filter(p => p.p === 'G' && p.g > 0).length;
+  check(b.length === Math.min(25, gkGoals) && b.every(x => x.v > 0), 'goalkeepers ranked by goals show only those who scored (' + b.length + ' of ' + gkGoals + ')');
+  await page.click('#pos button[data-pos="all"]');
+  await page.selectOption('#country', 'URU');   // six Uruguayans, none has won the Ballon d'Or
+  await page.selectOption('#sort', 'bd');
+  check(await page.isVisible('#empty') && (await page.textContent('#empty-title')) === 'No player has a value for this statistic.' && !(await page.isVisible('#leaders')) && (await page.$$eval('#chart .bar-row', e => e.length)) === 0, 'a ranking with nothing to show says so');
+  await page.selectOption('#country', 'all');
   await page.selectOption('#sort', 'm');
 
   // ---------------------------------------------------------------- player card
   const messi = PLAYERS.find(p => p.n === 'Lionel Messi');
   await open(messi.id);
   check((await page.textContent('#m-name')) === 'Lionel Messi', 'a deep link opens the player card');
+  check(!(await page.textContent('#m-body')).includes('in the match list') && (await page.textContent('h1')).trim() === 'Football player statistics', 'the card no longer says "in the match list" and the heading reads "Football player statistics"');
   check((await page.textContent('#m-meta .pos')) === 'Attacker', 'the card heading shows one position line, without a sub-position');
   check(await page.$$eval('#m-body .tile', e => e.length) >= 10, 'the card shows the statistic tiles (' + await page.$$eval('#m-body .tile', e => e.length) + ')');
   const career = await page.$$eval('#m-body .legend.sp span', els => els.map(e => e.textContent.trim()));
@@ -179,6 +192,13 @@ const n = PLAYERS.length;
   await open(alisson.id);
   const alissonText = (await page.textContent('#m-body')).replace(/,/g, '');
   check(alissonText.includes(String(alisson.m)) && !alissonText.includes(String(alisson.tm)) && (await page.textContent('#m-body .tile .v')) === '599', 'Alisson shows one matches figure on the card (' + alisson.m + '), not a second one from the match list (' + alisson.tm + ')');
+
+  // a card opens at the top, also after another card was scrolled down, and is never cut off on a small screen
+  await page.evaluate(() => { document.querySelector('#sheet').scrollTop = 99999; });
+  await page.keyboard.press('Escape');
+  await open(alisson.id);
+  const cardTop = await page.evaluate(() => { const s = document.querySelector('#sheet').getBoundingClientRect(); return { scroll: document.querySelector('#sheet').scrollTop, top: Math.round(s.top), bottom: Math.round(s.bottom) }; });
+  check(cardTop.scroll === 0 && cardTop.top >= 0 && cardTop.bottom <= 900, 'a card opens at the top and fits the window (' + JSON.stringify(cardTop) + ')');
 
   // the other kinds of card
   const noData = PLAYERS.find(p => p.tm == null), noTitles = PLAYERS.find(p => !p.tr || !p.tr.length), thin = PLAYERS.find(p => p.tm != null && p.tm < 0.6 * p.m);
@@ -280,7 +300,12 @@ const n = PLAYERS.length;
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(overflow <= 0 && (await page.$$eval('#chart .bar-row', e => e.length)) === 25, 'the top 25 fits a phone screen without sideways scroll (overflow ' + overflow + ')');
   await page.click('#chart .bar-row');
-  check(await page.$eval('#sheet', s => s.getBoundingClientRect().width <= 390), 'the player card fits a phone screen');
+  const fit = await page.evaluate(() => { const s = document.querySelector('#sheet').getBoundingClientRect(); return { w: Math.round(s.width), top: Math.round(s.top), bottom: Math.round(s.bottom), vh: window.innerHeight, scroll: document.querySelector('#sheet').scrollTop }; });
+  check(fit.w <= 390 && fit.top >= 0 && fit.bottom <= fit.vh && fit.scroll === 0, 'the player card fits a phone screen from the top edge to the bottom (' + JSON.stringify(fit) + ')');
+  await page.setViewportSize({ width: 390, height: 420 });
+  const small = await page.evaluate(() => { const s = document.querySelector('#sheet').getBoundingClientRect(); return { top: Math.round(s.top), bottom: Math.round(s.bottom), vh: window.innerHeight }; });
+  check(small.top >= 0 && small.bottom <= small.vh, 'on a short screen the card still starts at the top edge (' + JSON.stringify(small) + ')');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press('Escape');
   await page.goto(url + '#tab=about');
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

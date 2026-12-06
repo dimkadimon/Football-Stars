@@ -192,7 +192,6 @@ function chooseSuggestion(btn) {
 
 /* ------------------------------------------------------------------ players view */
 function buildControls() {
-  $('#hero-count').textContent = PLAYERS.length;
   const decades = META.decades;
   $('#facts').innerHTML =
     '<span class="fact"><b>' + PLAYERS.length + '</b> players</span>' +
@@ -277,7 +276,7 @@ function renderPlayers() {
   $('#count').innerHTML = '<b>' + list.length + '</b> of ' + PLAYERS.length + ' players';
 
   // the leaders of the chosen statistic under the filters
-  const leaders = list.filter(p => s.get(p) != null).sort((a, b) => s.get(b) - s.get(a) || a.n.localeCompare(b.n));
+  const leaders = list.filter(p => s.get(p) > 0).sort((a, b) => s.get(b) - s.get(a) || a.n.localeCompare(b.n));
   const max = leaders.length ? s.get(leaders[0]) : 0;
   const cq = countryQuery(key(state.q));
   const scope = (state.pos === 'all' ? 'all positions' : POS[state.pos].many.toLowerCase()) +
@@ -302,8 +301,11 @@ function renderPlayers() {
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
       '<span class="track"><i style="width:' + (max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
   }).join('');
-  $('#empty').hidden = list.length > 0;
-  $('#leaders').hidden = list.length === 0;
+  const none = list.length === 0, noValues = !none && leaders.length === 0;
+  $('#empty').hidden = !(none || noValues);
+  $('#leaders').hidden = none || noValues;
+  $('#empty-title').textContent = none ? 'No player matches these filters.' : 'No player has a value for this statistic.';
+  $('#empty-hint').textContent = none ? 'Try another decade, another position, or clear the search.' : 'Players with a value of zero are left out of the ranking. Choose another statistic or widen the filters.';
 }
 
 function renderAll() {
@@ -348,7 +350,7 @@ function openPlayer(id, fromHash) {
   const tiles = [];
   tiles.push(tile('Matches', nf(p.m), nf(p.cm) + ' club + ' + nf(p.im) + ' country', s.k === 'm'));
   tiles.push(tile('Goals', nf(p.g), nf(p.cg) + ' club + ' + nf(p.ig) + ' country', s.k === 'g'));
-  if (p.a != null) tiles.push(tile('Assists', nf(p.a), 'in the match list', s.k === 'a'));
+  if (p.a != null) tiles.push(tile('Assists', nf(p.a), '', s.k === 'a'));
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
   if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + ' – ' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
   if (p.ty) tiles.push(tile('Tackles won', nf(p.tw), 'of ' + nf(p.tk) + ', since ' + p.ty, s.k === 'tw'));
@@ -402,6 +404,7 @@ function openPlayer(id, fromHash) {
 
   $('#m-body').innerHTML = '<div class="tiles">' + tiles.join('') + '</div>' + notes + careerHtml(p) + posHtml + timeHtml + trophyHtml;
   $('#modal').hidden = false;
+  $('#sheet').scrollTop = 0;
   document.body.style.overflow = 'hidden';
   if (!fromHash) writeHash();
   updateNav();
@@ -686,9 +689,9 @@ function renderAbout() {
     (thin.length ? ': ' + thin.slice(0, 5).map(p => esc(p.n) + ' has ' + pct(p)).join(', ') + (thin.length > 5 ? ' and ' + (thin.length - 5) + ' more' : '') : '') +
     '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.</li>' +
     '<li><b>Tackles</b> are missing from the older seasons of the match lists: ' + PLAYERS.filter(p => p.ty).length + ' players have tackle data at all, and the earliest season is ' + (isFinite(tackleFrom) ? tackleFrom : 2012) + '. The figure covers the seasons from the first one with tackle data for that player (the card gives the year), so it cannot be compared with matches or goals. A player without tackle data has no value in the tackles ranking.</li>' +
-    '<li><b>Penalties</b> are penalty kicks in the match list, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
+    '<li><b>Penalties</b> are penalty kicks, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
     '<li><b>Titles</b> follow Transfermarkt\'s titles page. Youth titles, second-tier titles and Olympic medals are left out. Click a title on the card for the years it was won. A zero can mean “none in the list” rather than “none in the career”.</li>' +
-    '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches in the match list were split between the detailed positions.</li>' +
+    '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches were split between the detailed positions.</li>' +
     '<li><b>The year-by-year chart</b> is shown for <b>' + (tl.all + tl.club) + '</b> of ' + PLAYERS.length + ' players: for ' + tl.all + ' it has club and national-team matches by year, for ' + tl.club + ' the club seasons only. It is left out when the article\'s season rows do not add up to the total, so that it never contradicts the numbers on the card.</li>';
 
   const extra = { name: 'Wikidata', url: 'https://www.wikidata.org', licence: 'CC0', for: 'Transfermarkt identifiers, birth dates and citizenships' };
