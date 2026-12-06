@@ -6,7 +6,7 @@
 // What comes from where
 //   Wikipedia (CC BY-SA 4.0): matches and goals (the career-statistics table: every senior club competition,
 //     plus the senior national team from the infobox), the year-by-year timeline, clubs, career years, birth year, country.
-//   Transfermarkt: assists, hat-tricks, the longest scoring streak, tackles, clean sheets, penalties, minutes,
+//   Transfermarkt: assists, hat-tricks, the longest scoring streak, clean sheets, penalties, minutes,
 //     the positions played, and the list of titles and individual awards with the years they were won.
 const fs = require('fs');
 const path = require('path');
@@ -236,14 +236,14 @@ function tmStats(games) {
   const rows = [];
   for (const g of games) {
     const gi = g.gameInformation || {}, st = g.statistics || {};
-    const gen = st.generalStatistics || {}, goal = st.goalStatistics || {}, time = st.playingTimeStatistics || {}, duel = st.duelStatistics || {};
+    const gen = st.generalStatistics || {}, goal = st.goalStatistics || {}, time = st.playingTimeStatistics || {};
     if (gen.participationState !== 'played' || !(time.playedMinutes > 0)) continue;
     const type = gi.competitionTypeId, nat = !!gi.isNationalGame;
     if (!(nat ? SENIOR_NATION.has(type) : SENIOR_CLUB.has(type))) continue;          // youth and reserve football are left out
     const date = gi.date && gi.date.dateTimeUTC ? gi.date.dateTimeUTC : '';
     const club = g.clubsInformation && g.clubsInformation.club ? g.clubsInformation.club : {};
     rows.push({ date, goals: goal.goalsScoredTotal || 0, assists: goal.assists || 0, minutes: time.playedMinutes, pos: gen.positionId || 0,
-      tackles: duel.tackles || 0, tacklesWon: duel.tacklesWon || 0, pens: goal.penaltyShooterGoalsScored || 0, penAttempts: goal.penaltyShooterAttempts || 0,
+      pens: goal.penaltyShooterGoalsScored || 0, penAttempts: goal.penaltyShooterAttempts || 0,
       conceded: typeof club.opponentGoalsTotal === 'number' ? club.opponentGoalsTotal : null });
   }
   rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -255,11 +255,10 @@ function tmStats(games) {
     else streak = 0;
   });
   const pos = {}, lines = {};
-  let tackleYear = null, cleanSheets = 0;
+  let cleanSheets = 0;
   rows.forEach(r => {
     const y = +r.date.slice(0, 4);
     if (r.pos) { pos[r.pos] = (pos[r.pos] || 0) + 1; const c = POSITIONS[r.pos][2]; lines[c] = (lines[c] || 0) + 1; }
-    if (r.tackles > 0 && (!tackleYear || y < tackleYear)) tackleYear = y;
     if (r.pos === 1 && r.conceded === 0 && r.minutes >= 60) cleanSheets++;
   });
   const posSorted = Object.keys(pos).map(Number).sort((a, b) => pos[b] - pos[a]);
@@ -273,7 +272,7 @@ function tmStats(games) {
   })();
   return {
     matches: rows.length, goals: sum(r => r.goals), assists: sum(r => r.assists), minutes: sum(r => r.minutes), pens: sum(r => r.pens), penAttempts: sum(r => r.penAttempts),
-    hatTricks: rows.filter(r => r.goals >= 3).length, tackles: sum(r => r.tackles), tacklesWon: sum(r => r.tacklesWon), tackleYear, cleanSheets,
+    hatTricks: rows.filter(r => r.goals >= 3).length, cleanSheets,
     streak: best, streakFrom: bestFrom.slice(0, 10), streakTo: bestTo.slice(0, 10), streakGoals: bestGoals,
     first: rows.length ? rows[0].date.slice(0, 10) : '', last: rows.length ? rows[rows.length - 1].date.slice(0, 10) : '',
     mainPos: posSorted.length ? posSorted[0] : 0, posTotal, pos: posSorted.map((p, i) => [POSITIONS[p][0], shares[i]]).filter(x => x[1] > 0),
@@ -391,7 +390,7 @@ function buildPlayer(title, expected, wiki, tm) {
     y: [from, to], e: decades,
     m: clubApps + nat.caps, g: clubGoals + nat.goals, cm: clubApps, cg: clubGoals, im: nat.caps, ig: nat.goals, sc: scope,
     a: t ? t.assists : null, h: t ? t.hatTricks : null, ls: t ? t.streak : null, lsd: t && t.streak ? [t.streakFrom, t.streakTo, t.streakGoals] : null,
-    tw: t ? t.tacklesWon : null, tk: t ? t.tackles : null, ty: t ? t.tackleYear : null, cs: t && category === 'G' ? t.cleanSheets : null,
+    cs: t && category === 'G' ? t.cleanSheets : null,
     pen: t ? t.pens : null, patt: t ? patt : null, min: t ? t.minutes : null, tm: t ? t.matches : null,
     bd: total('bd'), it: total('ind'), tt: total('team'), ts: total('ts'), tr: known,
     cl: clubs.map(c => c.name), sp: clubs.map(c => [c.name, c.from, c.to === null ? to : c.to]),
@@ -437,7 +436,7 @@ const meta = {
   decades: [...new Set(players.flatMap(p => p.e))].sort(),
   sources: [
     { name: 'Wikipedia', url: 'https://en.wikipedia.org', licence: 'CC BY-SA 4.0', for: 'matches, goals, the year-by-year timeline, clubs, career years, birth year, country' },
-    { name: 'Transfermarkt', url: 'https://www.transfermarkt.com', licence: '© Transfermarkt; used with attribution', for: 'assists, hat-tricks, scoring streaks, tackles, clean sheets, penalties, minutes, positions, titles and awards with their years' }
+    { name: 'Transfermarkt', url: 'https://www.transfermarkt.com', licence: '© Transfermarkt; used with attribution', for: 'assists, hat-tricks, scoring streaks, clean sheets, penalties, minutes, positions, titles and awards with their years' }
   ]
 };
 const out = '/* Generated by tools/build-players.js on ' + NOW + ' from the sources listed in PLAYER_META. Do not edit. */\n' +

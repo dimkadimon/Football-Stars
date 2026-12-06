@@ -55,7 +55,6 @@ const STATS = [
   { k: 'a', label: 'Assists', long: 'Assists made', unitLabel: 'assists', get: p => p.a },
   { k: 'h', label: 'Hat-tricks', long: 'Hat-tricks', unitLabel: 'hat-tricks', get: p => p.h },
   { k: 'ls', label: 'Scoring streak', long: 'Longest scoring streak', unit: 'games', unitLabel: 'games in a row', get: p => p.ls },
-  { k: 'tw', label: 'Tackles won', long: 'Tackles won', unitLabel: 'tackles won', get: p => (p.ty ? p.tw : null) },
   { k: 'bd', label: 'Ballon d\'Or', long: 'Ballons d\'Or', unitLabel: 'awards', get: p => p.bd },
   { k: 'ind', label: 'Individual awards', long: 'Individual awards', unitLabel: 'awards', get: p => (p.it == null ? null : p.it + p.ts) },
   { k: 'tt', label: 'Team trophies', long: 'Team trophies', unitLabel: 'trophies', get: p => p.tt },
@@ -327,14 +326,25 @@ function tile(label, value, detail, hl) {
 }
 const posTag = p => '<span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span>';
 
+// the club the player is at now: a spell that runs to the latest year in the data, the one that started last
+// (the list puts a parent club before its loans, so the last row is not always the current club)
+const NOW_YEAR = Math.max(...PLAYERS.flatMap(p => p.sp.map(x => x[2])));
+function currentSpell(p) {
+  let best = -1;
+  p.sp.forEach((x, i) => { if (x[2] === NOW_YEAR && (best < 0 || x[1] >= p.sp[best][1])) best = i; });
+  return best;
+}
+const nowClub = p => { const i = currentSpell(p); return i < 0 ? null : p.sp[i][0].replace(/^→\s*/, ''); };
+
 // the clubs and the national team, with the years each was played
 function careerHtml(p) {
   const y0 = p.y[0], y1 = p.y[1];
-  const items = p.sp.map(x => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false }));
+  const now = currentSpell(p);
+  const items = p.sp.map((x, i) => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false, now: i === now }));
   if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true });
   const years = it => yearsOf(it.from, it.to);
   return '<h3>Career <span class="h3sub">· clubs and country, with the years played</span></h3>' +
-    '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + '</span>').join('') + '</div>' +
+    '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + (it.now ? ' now' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + (it.now ? ' <em>now</em>' : '') + '</span>').join('') + '</div>' +
     '<div class="tags">' + p.e.map(d => '<span class="tag dec">' + d + 's</span>').join('') + '</div>';
 }
 
@@ -361,7 +371,7 @@ function openPlayer(id, fromHash, keepNav) {
   $('#m-avatar').textContent = initials(p.n);
   $('#m-avatar').style.setProperty('--c', c);
   $('#m-name').textContent = p.n;
-  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '');
+  $('#m-meta').innerHTML = '<span class="who">' + flagName(p) + '</span><span class="pos" style="--c:' + c + '">' + POS[p.p].one + '</span><span>' + p.y[0] + '–' + p.y[1] + '</span>' + (p.b ? '<span>born ' + p.b + '</span>' : '') + (nowClub(p) ? '<span class="nowclub">Now at <b>' + esc(nowClub(p)) + '</b></span>' : '');
   $('#m-wiki').href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.w.replace(/ /g, '_'));
   $('#m-tm').href = 'https://www.transfermarkt.com/-/profil/spieler/' + encodeURIComponent(p.t);
 
@@ -372,7 +382,6 @@ function openPlayer(id, fromHash, keepNav) {
   if (p.a != null) tiles.push(tile('Assists', nf(p.a), '', s.k === 'a'));
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
   if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + '–' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
-  if (p.ty) tiles.push(tile('Tackles won', nf(p.tw), 'of ' + nf(p.tk) + ', since ' + p.ty, s.k === 'tw'));
   if (p.bd != null) tiles.push(tile('Ballon d\'Or', nf(p.bd), p.bd === 1 ? 'award' : 'awards', s.k === 'bd'));
   if (p.it != null) tiles.push(tile('Individual awards', nf(p.it + p.ts), p.ts ? p.it + ' awards + ' + p.ts + ' top-scorer' : 'not counting the Ballon d\'Or', s.k === 'ind'));
   if (p.tt != null) tiles.push(tile('Team trophies', nf(p.tt), 'senior titles', s.k === 'tt'));
@@ -382,11 +391,11 @@ function openPlayer(id, fromHash, keepNav) {
 
   let notes = '';
   const cover = hasData(p) && p.m ? Math.round(100 * p.tm / p.m) : 0;
-  if (!hasData(p)) notes += '<div class="note info">No match list was available for this player, so assists, hat-tricks, tackles and the other match-list statistics are empty.</div>';
+  if (!hasData(p)) notes += '<div class="note info">No match list was available for this player, so assists, hat-tricks and the other match-list statistics are empty.</div>';
   else {
     if (p.sc !== 'all' && p.sc !== 'tm') notes += '<div class="note">Matches and goals are the infobox totals of the article (league matches, sometimes with state leagues) plus the national team. No complete all-competitions career table was found, so cup and continental matches may be missing.</div>';
-    if (p.tm < 0.6 * p.m) notes += '<div class="note">The match list behind assists, hat-tricks, the scoring streak, tackles, penalties and minutes holds about ' + cover + '% of the career matches, so those figures are a floor, not a career total.</div>';
-    else notes += '<div class="note info">Assists, hat-tricks, the scoring streak, tackles, penalties and minutes are counted in the player\'s Transfermarkt match list, which ' + (cover >= 98 ? 'covers the whole career.' : 'holds about ' + cover + '% of the career matches.');
+    if (p.tm < 0.6 * p.m) notes += '<div class="note">The match list behind assists, hat-tricks, the scoring streak, penalties and minutes holds about ' + cover + '% of the career matches, so those figures are a floor, not a career total.</div>';
+    else notes += '<div class="note info">Assists, hat-tricks, the scoring streak, penalties and minutes are counted in the player\'s Transfermarkt match list, which ' + (cover >= 98 ? 'covers the whole career.' : 'holds about ' + cover + '% of the career matches.');
   }
 
   let posHtml = '';
@@ -557,7 +566,7 @@ function renderCompare() {
       return '<div class="rowline"><div class="val a' + ca + '">' + fmtStat(r.s, r.va) + '</div><div class="mid">' + esc(r.s.long) + '</div><div class="val' + cb + '">' + fmtStat(r.s, r.vb) + '</div></div>' +
         '<div class="rowline"><div class="bar a"><i style="width:' + (r.va == null ? 0 : 100 * r.va / max).toFixed(1) + '%;background:' + CMP_A + '"></i></div><div></div><div class="bar"><i style="width:' + (r.vb == null ? 0 : 100 * r.vb / max).toFixed(1) + '%;background:' + CMP_B + '"></i></div></div>';
     }).join('') + '</div>' +
-    '<p class="count" style="margin:14px 0 0">Each row is scaled to the larger of the two values. “–” means the source has no value. Tackles cover only the seasons with tackle data; match-list statistics are a floor for players whose list is incomplete (the player card says how complete it is).</p></div>';
+    '<p class="count" style="margin:14px 0 0">Each row is scaled to the larger of the two values. “–” means the source has no value. Match-list statistics are a floor for players whose list is incomplete (the player card says how complete it is).</p></div>';
 }
 
 function setupCompare() {
@@ -731,7 +740,6 @@ function statsClue(p) {
   if (p.h) bits.push('<b>' + p.h + '</b> hat-tricks');
   if (p.ls) bits.push('a scoring streak of <b>' + p.ls + '</b> games');
   if (p.pen != null && p.patt) bits.push('<b>' + p.pen + '</b> penalties of <b>' + p.patt + '</b>');
-  if (p.tw) bits.push('<b>' + nf(p.tw) + '</b> tackles won');
   return bits.length ? bits.join(', ') + '.' : 'No other statistics to add.';
 }
 function tallyClue(p) {
@@ -815,16 +823,14 @@ function renderAbout() {
   const leagueOnly = PLAYERS.filter(p => p.sc !== 'all' && p.sc !== 'tm');
   const withData = PLAYERS.filter(hasData);
   const thin = withData.filter(p => p.tm < 0.6 * p.m).sort((a, b) => a.tm / a.m - b.tm / b.m);
-  const tackleFrom = Math.min(...withData.filter(p => p.ty).map(p => p.ty));
   const pct = p => Math.round(100 * p.tm / p.m) + '%';
   const tl = META.timelines || { all: 0, club: 0 };
   $('#coverage').innerHTML =
     '<li><b>Matches and goals</b> come from Wikipedia: the career-statistics table (every senior club competition) plus the senior national team from the infobox. For <b>' + (PLAYERS.length - leagueOnly.length) + '</b> players the table covers every competition. For <b>' + leagueOnly.length + '</b> the article has no such table, or its table is less complete than the infobox' +
     (leagueOnly.length ? ' (' + leagueOnly.map(p => esc(p.n)).join(', ') + ')' : '') + ', so their matches and goals are the infobox totals — league matches, sometimes with state leagues — plus the national team; cup and continental matches may be missing. The player card says which case applies. Where the article\'s own total row disagrees with its season rows by a match or two, the season rows are used, so that the year-by-year figures add up to the total on the card.</li>' +
-    '<li><b>Assists, hat-tricks, scoring streak, tackles, clean sheets, penalties and minutes</b> are counted in the matches of the player\'s Transfermarkt match list. The lists are complete for recent players and thin for older ones' +
+    '<li><b>Assists, hat-tricks, scoring streak, clean sheets, penalties and minutes</b> are counted in the matches of the player\'s Transfermarkt match list. The lists are complete for recent players and thin for older ones' +
     (thin.length ? ': ' + thin.slice(0, 5).map(p => esc(p.n) + ' has ' + pct(p)).join(', ') + (thin.length > 5 ? ' and ' + (thin.length - 5) + ' more' : '') : '') +
     '. The player card shows how much of the career the list holds. For the thin ones the numbers are a floor, not a career total.</li>' +
-    '<li><b>Tackles</b> are missing from the older seasons of the match lists: ' + PLAYERS.filter(p => p.ty).length + ' players have tackle data at all, and the earliest season is ' + (isFinite(tackleFrom) ? tackleFrom : 2012) + '. The figure covers the seasons from the first one with tackle data for that player (the card gives the year), so it cannot be compared with matches or goals. A player without tackle data has no value in the tackles ranking.</li>' +
     '<li><b>Penalties</b> are penalty kicks, shoot-outs not counted. The accuracy ranking only includes players with at least 20 penalties scored.</li>' +
     '<li><b>Titles</b> follow Transfermarkt\'s titles page. Youth titles, second-tier titles and Olympic medals are left out. Click a title on the card for the years it was won. A zero can mean “none in the list” rather than “none in the career”.</li>' +
     '<li><b>Positions.</b> Every player is filed under one position — attacker, midfielder, defender or goalkeeper — the one they are known for. The card also shows how the matches were split between the detailed positions.</li>' +

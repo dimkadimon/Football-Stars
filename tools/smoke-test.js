@@ -19,7 +19,7 @@ const { PLAYERS, PLAYER_META } = new Function(fs.readFileSync(path.join(root, 's
 const byId = new Map(PLAYERS.map(p => [p.id, p]));
 const key = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const GET = {
-  m: p => p.m, g: p => p.g, a: p => p.a, h: p => p.h, ls: p => p.ls, tw: p => (p.ty ? p.tw : null), bd: p => p.bd,
+  m: p => p.m, g: p => p.g, a: p => p.a, h: p => p.h, ls: p => p.ls, bd: p => p.bd,
   ind: p => (p.it == null ? null : p.it + p.ts), tt: p => p.tt, cs: p => p.cs, min: p => p.min, pen: p => p.pen,
   pacc: p => (p.pen != null && p.patt && p.pen >= 20 ? 100 * p.pen / p.patt : null)
 };
@@ -161,7 +161,7 @@ const n = PLAYERS.length;
 
   // every statistic ranks correctly
   const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
-  check(statKeys.length === 13, 'there are 13 statistics to rank by');
+  check(statKeys.length === 12 && !statKeys.includes('tw'), 'there are 12 statistics to rank by, and tackles won is not one of them');
   for (const k of statKeys) {
     await page.selectOption('#sort', k);
     b = await bars();
@@ -297,7 +297,7 @@ const n = PLAYERS.length;
   await page.click('#sugB button');
   check((await page.textContent('.cmp-side.a h3')) === 'Zinédine Zidane' && (await page.textContent('.cmp-side.b h3')) === 'Paolo Maldini', 'the compare tab picks two players');
   const axes = await page.$$eval('.radar .rl', els => els.map(e => e.textContent));
-  check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && axes.length === 6 && axes.includes('Penalties scored') && !axes.includes('Tackles won'), 'the comparison shows every statistic and a radar chart with penalties scored instead of tackles won');
+  check(await page.$$eval('.cmp-grid .rowline', e => e.length) >= 16 && axes.length === 6 && axes.includes('Penalties scored') && !axes.includes('Tackles won'), 'the comparison shows every statistic and a radar chart with penalties scored');
   await page.click('#swap');
   check((await page.textContent('.cmp-side.a h3')) === 'Paolo Maldini', 'swap works');
   // copy link: the browser copies it, and when it refuses, the link is shown selected
@@ -346,7 +346,7 @@ const n = PLAYERS.length;
     ['year', /^In \d{4}: [\d,]+ (club )?matches and [\d,]+ goals\.$/],
     ['pos', /^Most often played (as a |at |in |on the )[a-z -]+ \(\d+% of matches\)\.$/],
     ['national', /^Won [\d,]+ caps and scored [\d,]+ international goals\.$/],
-    ['stats', /^([\d,]+ hat-tricks|a scoring streak of \d+ games|[\d,]+ penalties of [\d,]+|[\d,]+ tackles won|No other statistics to add\.)/],
+    ['stats', /^([\d,]+ hat-tricks|a scoring streak of \d+ games|[\d,]+ penalties of [\d,]+|No other statistics to add\.)/],
     ['tally', /^([\d,]+× Ballon d'Or|[\d,]+ team trophies|[\d,]+ individual awards|[\d,]+ clean sheets|No senior titles on the list\.)/],
     ['totals', /^[\d,]+ matches and [\d,]+ goals(, [\d,]+ assists)?\.$/]
   ];
@@ -413,7 +413,8 @@ const n = PLAYERS.length;
 
   // ---------------------------------------------------------------- how it works
   await page.goto(url + '#tab=about');
-  check(await page.$$eval('#coverage li', e => e.length) === 7 && await page.$$eval('#srcs .card', e => e.length) === PLAYER_META.sources.length + 1, 'the how-it-works page lists the coverage notes and the sources');
+  check(await page.$$eval('#coverage li', e => e.length) === 6 && await page.$$eval('#srcs .card', e => e.length) === PLAYER_META.sources.length + 1, 'the how-it-works page lists the coverage notes and the sources');
+  check(!(await page.content()).includes('ackle') && !(await page.content()).includes('"tw"'), 'the word "tackle" and the tackles data are nowhere in the page');
 
   // ---------------------------------------------------------------- phone
   await page.setViewportSize({ width: 390, height: 844 });
