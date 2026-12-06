@@ -414,10 +414,10 @@ function openPlayer(id, fromHash, keepNav) {
 
   let timeHtml = '';
   if (p.yr && p.yr.length > 1) {
-    const maxM = Math.max(...p.yr.map(y => y[1])) || 1, maxG = Math.max(...p.yr.map(y => y[2])) || 1;
+    const maxM = Math.max(...p.yr.map(y => y[1])) || 1;
     timeHtml = '<h3>' + (p.yrk === 'club' ? 'Club matches and goals by season' : 'Matches and goals by year') +
-      ' <span class="h3sub">· the left bar of each year is matches, the bright right bar goals' + (p.yrk === 'club' ? '; the national team (' + nf(p.im) + ' matches) is not shown by year' : '') + '</span></h3>' +
-      '<div class="timeline">' + p.yr.map(y => '<div class="col" title="' + y[0] + ': ' + nf(y[1]) + ' matches, ' + nf(y[2]) + ' goals"><i class="m" style="height:' + (100 * y[1] / maxM).toFixed(1) + '%"></i><i class="g" style="height:' + (100 * y[2] / maxG).toFixed(1) + '%"></i></div>').join('') + '</div>' +
+      ' <span class="h3sub">· the bar is matches, the bright foot on top of it goals' + (p.yrk === 'club' ? '; the national team (' + nf(p.im) + ' matches) is not shown by year' : '') + '</span></h3>' +
+      '<div class="timeline">' + p.yr.map(y => '<div class="col" title="' + y[0] + ': ' + nf(y[1]) + ' matches, ' + nf(y[2]) + ' goals"><i class="m" style="height:' + (100 * y[1] / maxM).toFixed(1) + '%">' + (y[2] ? '<b class="g" style="height:' + (y[1] ? Math.min(100, 100 * y[2] / y[1]) : 0).toFixed(1) + '%"></b>' : '') + '</i></div>').join('') + '</div>' +
       '<div class="axis"><span>' + p.yr[0][0] + '</span><span>' + p.yr[p.yr.length - 1][0] + '</span></div>';
   }
 
