@@ -37,17 +37,6 @@
 <!-- ============================ PLAYERS ============================ -->
 <section id="view-players" class="view">
   <div class="hero">
-    <svg class="pitch" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g fill="none" stroke="#c6f432" stroke-width="2">
-        <rect x="20" y="20" width="1160" height="380" rx="6"/>
-        <path d="M600 20v380"/>
-        <circle cx="600" cy="210" r="62"/>
-        <circle cx="600" cy="210" r="3" fill="#c6f432"/>
-        <path d="M20 110h150v200H20M1170 110h-150v200h150"/>
-        <path d="M170 160h90v100h-90M1030 160h-90v100h90"/>
-        <path d="M20 60a60 60 0 0 1 60 60M20 360a60 60 0 0 0 60-60M1180 60a60 60 0 0 0-60 60M1180 360a60 60 0 0 1-60-60"/>
-      </g>
-    </svg>
     <div class="wrap">
       <h1>Football player <em>statistics</em></h1>
       <p>Pick a statistic to see who leads it, filter by position, decade and country, open a player for the career timeline and the trophy cabinet, and put any two players side by side.</p>
@@ -89,7 +78,7 @@
         <div class="podium" id="podium"></div>
       </div>
       <div class="section">
-        <h2>Top 25 <span id="chart-sub"></span></h2>
+        <h2><span id="chart-title">Top 25</span> <span id="chart-sub"></span></h2>
         <div class="chart" id="chart"></div>
       </div>
     </div>
@@ -136,8 +125,8 @@
       <h1>Who is it?</h1>
       <p>Five clues, four names, up to three points. The first clue is always the position and the era. The others change from question to question: one club and the years there, a trophy and the year it was won, a season, the career numbers. The country is never a clue. A wrong answer shows one more clue and costs a point. Press <kbd>1</kbd>–<kbd>4</kbd> to answer.</p>
       <div class="quiz-top">
-        <span class="fact" title="Points earned out of the most you could have earned so far: three per question">Score <b id="quiz-score">0</b> / <b id="quiz-max">3</b></span>
-        <span class="fact">Question <b id="quiz-n">1</b></span>
+        <span class="fact" title="Points earned out of the most you could have earned: three per finished question">Score <b id="quiz-score">0</b> / <b id="quiz-max">0</b></span>
+        <span class="fact" title="Questions finished">Questions <b id="quiz-n">0</b></span>
         <span class="fact">Streak <b id="quiz-streak">0</b></span>
         <span class="fact">Best streak <b id="quiz-best">0</b></span>
         <button class="btn" id="quiz-skip" type="button">Skip</button>
@@ -165,7 +154,7 @@
         <li><b>Position.</b> Every player is filed under one position: attacker, midfielder, defender or goalkeeper. The coloured tag is that position.</li>
         <li><b>Era.</b> The decade chips are the decades of the player's career, from the first year to the last. Choose <b>1990s</b> and you get everyone who played at any point in the 1990s; choose <b>1990s</b> and <b>2000s</b> together and you get everyone who played in either. The chips combine as "any of".</li>
         <li><b>Country</b> is the national team the player represented; West Germany counts as Germany. Typing a country name in the search box — “Russia”, “Portugal”, “USA” — filters the list to that country.</li>
-        <li><b>Search</b> looks at player names and clubs and suggests matches while you type: players first by name, then countries. Use the arrow keys and <kbd>Enter</kbd>, or click a suggestion, to open a player or pick a country. A player who is not in the current top 25 is easiest to reach this way, or with <b>Random player</b> in the header.</li>
+        <li><b>Search</b> looks at player names and clubs. Everyone who ever played for a club comes up: in the suggestions, where the list scrolls, and in the ranking below, which then shows all of them instead of the top 25. Players whose name matches come first, then the players with the most matches; countries are suggested too. Use the arrow keys and <kbd>Enter</kbd>, or click a suggestion.</li>
         <li>Click a player for the card: every statistic, the clubs and the national team on one time axis, the share of matches played in each position, a year-by-year chart of matches and goals, and the trophy cabinet — click a title to see the years it was won. The arrow keys move to the previous and next player of the current top 25.</li>
       </ul>
       <p>Keyboard: <kbd>/</kbd> search, <kbd>R</kbd> random player, <kbd>Esc</kbd> close a card. The address bar always reflects the filters, the ranking and the open player, so a link shows exactly what you are looking at.</p>

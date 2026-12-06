@@ -25,6 +25,8 @@ const initials = name => {
 };
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const niceDate = s => { const d = new Date(s + 'T00:00:00Z'); return isNaN(d) ? s : dateFmt.format(d); };
+// one format for every year range on the page: 2009–2018, or a single year
+const yearsOf = (a, b) => (a === b ? String(a) : a + '–' + b);
 const flag = code => {
   const f = FLAGS[code];
   if (!f) return '';
@@ -163,14 +165,20 @@ function filtered() {
 
 /* ------------------------------------------------------------------ search suggestions */
 let sugActive = -1;
+const byRelevance = k => (a, b) => (nameKey(b).startsWith(k) ? 1 : 0) - (nameKey(a).startsWith(k) ? 1 : 0) || b.m - a.m || a.n.localeCompare(b.n);
+// the club the query matched, with the years there, to show under the name
+function matchedSpell(p, k) {
+  for (const x of p.sp) { const c = x[0].replace(/^→\s*/, ''); if (key(c).includes(k)) return c + ' ' + yearsOf(x[1], x[2]); }
+  return null;
+}
 function suggestionItems(text) {
   const k = key(text);
   if (!k) return [];
   const cq = countryQuery(k), out = [];
   if (cq) out.push({ country: cq });
   const players = cq ? PLAYERS.filter(p => p.c === cq) : PLAYERS.filter(p => searchKey(p).includes(k));
-  players.sort((a, b) => (nameKey(b).startsWith(k) ? 1 : 0) - (nameKey(a).startsWith(k) ? 1 : 0) || a.n.localeCompare(b.n));
-  players.slice(0, 8 - out.length).forEach(p => out.push({ player: p }));
+  players.sort(byRelevance(k));
+  players.forEach(p => out.push({ player: p, spell: cq ? null : matchedSpell(p, k) }));   // everyone who matches: the list scrolls
   // a country the query could also mean (the start of a name that is also a club, say) is offered after the players
   countryMatches(k).filter(c => c !== cq).slice(0, 2).forEach(c => out.push({ country: c }));
   return out;
@@ -178,9 +186,10 @@ function suggestionItems(text) {
 function drawSuggestions() {
   const sug = $('#sug');
   const items = suggestionItems($('#q').value);
-  sug.innerHTML = items.map(it => it.country
+  const many = items.filter(it => it.player).length;
+  sug.innerHTML = (many > 8 ? '<div class="sug-head">' + many + ' players · scroll for more</div>' : '') + items.map(it => it.country
     ? '<button type="button" role="option" data-country="' + it.country + '">' + flag(it.country) + '<span><b>' + esc(COUNTRY_NAME[it.country]) + '</b><br><small>Country · ' + COUNTRY_COUNT[it.country] + ' players</small></span></button>'
-    : '<button type="button" role="option" data-id="' + it.player.id + '"><span class="avatar" style="--c:' + POS[it.player.p].color + '">' + esc(initials(it.player.n)) + '</span><span><b>' + esc(it.player.n) + '</b><br><small>' + flagName(it.player) + ' · ' + POS[it.player.p].one + ' · ' + it.player.y[0] + '–' + it.player.y[1] + '</small></span></button>').join('');
+    : '<button type="button" role="option" data-id="' + it.player.id + '"><span class="avatar" style="--c:' + POS[it.player.p].color + '">' + esc(initials(it.player.n)) + '</span><span><b>' + esc(it.player.n) + '</b><br><small>' + flagName(it.player) + ' · ' + POS[it.player.p].one + ' · ' + yearsOf(it.player.y[0], it.player.y[1]) + '</small>' + (it.spell ? '<br><small class="hit">' + esc(it.spell) + '</small>' : '') + '</span></button>').join('');
   sug.hidden = !items.length;
   sugActive = -1;
 }
@@ -231,6 +240,7 @@ function buildControls() {
       e.preventDefault();
       sugActive = (sugActive + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length;
       its.forEach((b, i) => b.classList.toggle('active', i === sugActive));
+      its[sugActive].scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (sug.hidden) drawSuggestions();
@@ -246,14 +256,7 @@ function buildControls() {
   $('#empty-reset').addEventListener('click', reset);
   $('#podium').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openPlayer(+b.dataset.id); });
   $('#chart').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openPlayer(+b.dataset.id); });
-  // any player at all, whatever the filters say, and never one of the last 40 that were opened this way
-  const recent = [];
-  $('#random').addEventListener('click', () => {
-    const pool = PLAYERS.filter(p => !recent.includes(p.id));
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    recent.push(pick.id); if (recent.length > 40) recent.shift();
-    openPlayer(pick.id);
-  });
+  $('#random').addEventListener('click', randomPlayer);
 }
 
 function syncControls() {
@@ -279,6 +282,8 @@ function renderPlayers() {
   const leaders = list.filter(p => s.get(p) > 0).sort((a, b) => s.get(b) - s.get(a) || a.n.localeCompare(b.n));
   const max = leaders.length ? s.get(leaders[0]) : 0;
   const cq = countryQuery(key(state.q));
+  // a typed search is a list of people, not a leaderboard: everyone who matches is shown, whatever their value
+  const searching = !!key(state.q) && !cq;
   const scope = (state.pos === 'all' ? 'all positions' : POS[state.pos].many.toLowerCase()) +
     (state.eras.size ? ', ' + [...state.eras].sort().join(' + ') : '') +
     (activeCountry() !== 'all' ? ', ' + COUNTRY_NAME[activeCountry()] : '') +
@@ -292,16 +297,17 @@ function renderPlayers() {
     '</button>').join('');
 
   $('#chart-sub').textContent = s.long.toLowerCase() + (list.length < PLAYERS.length ? ' · ' + list.length + ' players match the filters' : '');
+  $('#chart-title').textContent = searching ? 'All ' + list.length : 'Top 25';
   let rank = 0, prev = null;
-  $('#chart').innerHTML = leaders.slice(0, 25).map((p, i) => {
+  $('#chart').innerHTML = (searching ? list : leaders.slice(0, 25)).map((p, i) => {
     const v = s.get(p);
     if (v !== prev) rank = i + 1;                              // equal values share a rank
     prev = v;
     return '<button type="button" class="bar-row" data-id="' + p.id + '"><span class="rk">' + rank + '</span>' +
       '<span class="nm">' + flag(p.c) + ' ' + esc(p.n) + ' <span class="pos" style="--c:' + POS[p.p].color + '" title="' + POS[p.p].one + '">' + p.p + '</span></span>' +
-      '<span class="track"><i style="width:' + (max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
+      '<span class="track"><i style="width:' + (v > 0 && max ? Math.max(1, 100 * v / max) : 0).toFixed(1) + '%"></i></span><span class="v">' + fmtStat(s, v) + '</span></button>';
   }).join('');
-  const none = list.length === 0, noValues = !none && leaders.length === 0;
+  const none = list.length === 0, noValues = !none && !searching && leaders.length === 0;
   $('#empty').hidden = !(none || noValues);
   $('#leaders').hidden = none || noValues;
   $('#empty-title').textContent = none ? 'No player matches these filters.' : 'No player has a value for this statistic.';
@@ -326,15 +332,28 @@ function careerHtml(p) {
   const y0 = p.y[0], y1 = p.y[1];
   const items = p.sp.map(x => ({ name: x[0].replace(/^→\s*/, ''), from: Math.max(y0, x[1]), to: Math.min(y1, Math.max(x[1], x[2])), loan: /^→/.test(x[0]), nat: false }));
   if (p.ns) items.push({ name: p.cn, from: Math.max(y0, p.ns[1]), to: Math.min(y1, Math.max(p.ns[1], p.ns[2])), nat: true });
-  const years = it => (it.from === it.to ? String(it.from) : it.from + '–' + it.to);
+  const years = it => yearsOf(it.from, it.to);
   return '<h3>Career <span class="h3sub">· clubs and country, with the years played</span></h3>' +
     '<div class="legend sp">' + items.map(it => '<span class="' + (it.nat ? 'nat' : it.loan ? 'loan' : '') + '"><i></i><b>' + esc(it.name) + '</b> ' + years(it) + (it.loan ? ' (loan)' : '') + '</span>').join('') + '</div>' +
     '<div class="tags">' + p.e.map(d => '<span class="tag dec">' + d + 's</span>').join('') + '</div>';
 }
 
-function openPlayer(id, fromHash) {
+// A card opened with "Random player" keeps going to random players with Previous and Next. Any other way of
+// opening a card (a row, a suggestion, a link) goes back to stepping through the list on the page.
+let navRandom = false;
+const recent = [];
+function randomPlayer() {
+  const pool = PLAYERS.filter(p => !recent.includes(p.id) && p.id !== state.player);   // any player at all, whatever the filters say
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  recent.push(pick.id); if (recent.length > 40) recent.shift();
+  navRandom = true;
+  openPlayer(pick.id, false, true);
+}
+
+function openPlayer(id, fromHash, keepNav) {
   const p = byId.get(id);
   if (!p) return;
+  if (!keepNav) navRandom = false;
   const wasOpen = state.player != null;
   state.player = id;
   $('#sug').hidden = true;
@@ -352,7 +371,7 @@ function openPlayer(id, fromHash) {
   tiles.push(tile('Goals', nf(p.g), nf(p.cg) + ' club + ' + nf(p.ig) + ' country', s.k === 'g'));
   if (p.a != null) tiles.push(tile('Assists', nf(p.a), '', s.k === 'a'));
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
-  if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + ' – ' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
+  if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + '–' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
   if (p.ty) tiles.push(tile('Tackles won', nf(p.tw), 'of ' + nf(p.tk) + ', since ' + p.ty, s.k === 'tw'));
   if (p.bd != null) tiles.push(tile('Ballon d\'Or', nf(p.bd), p.bd === 1 ? 'award' : 'awards', s.k === 'bd'));
   if (p.it != null) tiles.push(tile('Individual awards', nf(p.it + p.ts), p.ts ? p.it + ' awards + ' + p.ts + ' top-scorer' : 'not counting the Ballon d\'Or', s.k === 'ind'));
@@ -412,14 +431,24 @@ function openPlayer(id, fromHash) {
 }
 
 function updateNav() {
+  const prev = $('#m-prev'), next = $('#m-next');
+  if (navRandom) {
+    prev.disabled = next.disabled = false;
+    prev.textContent = '← Random'; next.textContent = 'Random →';
+    prev.title = next.title = 'Another random player';
+    prev.onclick = next.onclick = randomPlayer;
+    return;
+  }
+  prev.textContent = '← Previous'; next.textContent = 'Next →';
+  prev.title = next.title = '';
   const list = filtered();
   let i = list.findIndex(p => p.id === state.player);
   let pool = list;
   if (i < 0) { pool = PLAYERS; i = pool.findIndex(p => p.id === state.player); }
-  $('#m-prev').disabled = i <= 0;
-  $('#m-next').disabled = i < 0 || i >= pool.length - 1;
-  $('#m-prev').onclick = () => { if (i > 0) openPlayer(pool[i - 1].id); };
-  $('#m-next').onclick = () => { if (i >= 0 && i < pool.length - 1) openPlayer(pool[i + 1].id); };
+  prev.disabled = i <= 0;
+  next.disabled = i < 0 || i >= pool.length - 1;
+  prev.onclick = () => { if (i > 0) openPlayer(pool[i - 1].id); };
+  next.onclick = () => { if (i >= 0 && i < pool.length - 1) openPlayer(pool[i + 1].id); };
 }
 
 function closePlayer(fromHash) {
@@ -539,9 +568,8 @@ function setupCompare() {
     const draw = () => {
       const q = key(input.value);
       const cur = byId.get(state.cmp[slot]);
-      const list = (q ? PLAYERS.filter(p => searchKey(p).includes(q)) : PLAYERS.slice().sort((x, y) => y.m - x.m))
-        .filter(p => !cur || p.id !== cur.id || q)
-        .slice(0, 8);
+      const list = (q ? PLAYERS.filter(p => searchKey(p).includes(q)).sort(byRelevance(q)) : PLAYERS.slice().sort((x, y) => y.m - x.m).slice(0, 8))
+        .filter(p => !cur || p.id !== cur.id || q);
       active = -1;
       sug.innerHTML = list.map(p => '<button type="button" role="option" data-id="' + p.id + '"><span class="avatar" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span><span><b>' + esc(p.n) + '</b><br><small>' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</small></span></button>').join('');
       sug.hidden = !list.length;
@@ -600,7 +628,7 @@ function setupCompare() {
 }
 
 /* ------------------------------------------------------------------ quiz */
-const quiz = { score: 0, streak: 0, best: 0, asked: 0, q: null };
+const quiz = { score: 0, streak: 0, best: 0, done: 0, q: null };   // done: questions finished, so 0 / 0 at the start
 const QUIZ_MAX = 3;                 // points for a right answer with only the first three clues
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -678,7 +706,7 @@ function clubClue(p) {
   p.sp.forEach(x => { const c = x[0].replace(/^→\s*/, ''); if (!/ [BC]$/.test(c) && !spells.some(y => y[0] === c)) spells.push([c, x[1], x[2]]); });
   if (!spells.length) return null;
   const x = pick(spells);
-  return 'Played for <b>' + esc(x[0]) + '</b> ' + (x[1] === x[2] ? 'in <b>' + x[1] + '</b>' : 'from <b>' + x[1] + '</b> to <b>' + x[2] + '</b>') + '.';
+  return 'Played for <b>' + esc(x[0]) + '</b> ' + (x[1] === x[2] ? 'in <b>' + x[1] + '</b>' : '<b>' + yearsOf(x[1], x[2]) + '</b>') + '.';
 }
 function clubCountClue(p) {
   const clubs = new Set(p.sp.map(x => x[0].replace(/^→\s*/, '')).filter(c => !/ [BC]$/.test(c)));
@@ -734,7 +762,6 @@ function quizNew() {
   const p = pool[Math.floor(Math.random() * pool.length)];
   const same = shuffle(pool.filter(o => o.id !== p.id && o.p === p.p && o.e.some(d => p.e.includes(d))));
   const others = (same.length >= 3 ? same : shuffle(pool.filter(o => o.id !== p.id && o.p === p.p))).slice(0, 3);
-  quiz.asked++;
   quiz.q = { p, clues: quizClues(p), options: shuffle([p].concat(others)), shown: 3, over: false, tried: [], points: 0 };
   renderQuiz();
 }
@@ -746,19 +773,19 @@ function quizAnswer(i) {
   if (chosen.id === q.p.id) {
     q.over = true;
     q.points = Math.max(1, 6 - q.shown);
-    quiz.score += q.points; quiz.streak++; quiz.best = Math.max(quiz.best, quiz.streak);
+    quiz.score += q.points; quiz.streak++; quiz.best = Math.max(quiz.best, quiz.streak); quiz.done++;
   } else {
     q.tried.push(i);
     if (q.shown < q.clues.length) q.shown++;
-    else { q.over = true; quiz.streak = 0; }
+    else { q.over = true; quiz.streak = 0; quiz.done++; }
   }
   renderQuiz();
 }
 
 function renderQuiz() {
   $('#quiz-score').textContent = quiz.score;
-  $('#quiz-max').textContent = QUIZ_MAX * quiz.asked;
-  $('#quiz-n').textContent = quiz.asked;
+  $('#quiz-max').textContent = QUIZ_MAX * quiz.done;
+  $('#quiz-n').textContent = quiz.done;
   $('#quiz-streak').textContent = quiz.streak;
   $('#quiz-best').textContent = quiz.best;
   if (!quiz.q) return quizNew();
@@ -779,8 +806,8 @@ function renderQuiz() {
 function setupQuiz() {
   $('#quiz-answers').addEventListener('click', e => { const b = e.target.closest('button.answer'); if (b) quizAnswer(+b.dataset.i); });
   $('#quiz-result').addEventListener('click', e => { if (e.target.closest('#quiz-next')) quizNew(); });
-  $('#quiz-skip').addEventListener('click', () => { if (quiz.q && !quiz.q.over) { quiz.q.over = true; quiz.q.points = 0; quiz.streak = 0; renderQuiz(); } });
-  $('#quiz-reset').addEventListener('click', () => { quiz.score = 0; quiz.streak = 0; quiz.asked = 0; quizNew(); });
+  $('#quiz-skip').addEventListener('click', () => { if (quiz.q && !quiz.q.over) { quiz.q.over = true; quiz.q.points = 0; quiz.streak = 0; quiz.done++; renderQuiz(); } });
+  $('#quiz-reset').addEventListener('click', () => { quiz.score = 0; quiz.streak = 0; quiz.done = 0; quizNew(); });
 }
 
 /* ------------------------------------------------------------------ about */

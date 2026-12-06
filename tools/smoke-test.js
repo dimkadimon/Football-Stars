@@ -124,16 +124,40 @@ const n = PLAYERS.length;
   await page.fill('#q', 'portu');
   const sug = await page.$$eval('#sug button', els => els.map(e => e.textContent));
   check(sug.some(t => /Portugal/.test(t)) && sug.some(t => !/Country/.test(t)), 'the suggestions offer both the country and the players for an ambiguous query (' + sug.length + ' suggestions)');
-  // the suggestion list must sit under the search box, one row per suggestion, clear of the row below
+  // the suggestion list must sit under the search box, one row per suggestion, and scroll when it is long
   const box = await page.evaluate(() => {
-    const sb = document.querySelector('#searchbox').getBoundingClientRect(), sg = document.querySelector('#sug').getBoundingClientRect();
-    const tops = Array.from(document.querySelectorAll('#sug button')).map(b => Math.round(b.getBoundingClientRect().top));
-    const flags = Array.from(document.querySelectorAll('#sug .flag svg')).map(f => Math.round(f.getBoundingClientRect().width));
-    return { under: sg.top >= sb.bottom, inside: tops.every(t => t >= sg.top && t <= sg.bottom), stacked: tops.every((t, i) => i === 0 || t > tops[i - 1]), height: Math.round(sg.height), n: tops.length, flags };
+    const sb = document.querySelector('#searchbox').getBoundingClientRect(), sg = document.querySelector('#sug').getBoundingClientRect(), sug = document.querySelector('#sug');
+    const tops = Array.from(sug.querySelectorAll('button')).map(b => Math.round(b.getBoundingClientRect().top));
+    const flags = Array.from(sug.querySelectorAll('.flag svg')).map(f => Math.round(f.getBoundingClientRect().width));
+    return { under: sg.top >= sb.bottom, fits: tops.every(t => t >= sg.top && t <= sg.bottom), stacked: tops.every((t, i) => i === 0 || t > tops[i - 1]), height: Math.round(sg.height), n: tops.length, flags };
   });
-  check(box.under && box.inside && box.stacked && box.height > 40 * box.n && box.flags.length > 0 && box.flags.every(w => w > 5 && w <= 30), 'the suggestion list opens under the search box with one row per suggestion and a small flag');
+  check(box.under && box.fits && box.stacked && box.height > 40 * box.n && box.flags.length > 0 && box.flags.every(w => w > 5 && w <= 30), 'the suggestion list opens under the search box with one row per suggestion and a small flag');
   await page.click('#qclear');
   check(await count() === 332 && (await page.inputValue('#q')) === '' && (await page.isHidden('#sug')), 'clearing the search restores the full list');
+
+  // everyone who ever played for a club comes up, in the suggestions and in the list
+  const playedFor = club => PLAYERS.filter(p => p.sp.some(x => x[0].toLowerCase().includes(club.toLowerCase())));
+  const searchShows = async (club, sort) => {
+    await page.fill('#q', club);
+    if (sort) await page.selectOption('#sort', sort);
+    const who = playedFor(club);
+    const sugIds = await page.$$eval('#sug button[data-id]', els => els.map(e => +e.dataset.id));
+    const rowIds = (await bars()).map(x => x.id);
+    return { who, all: who.every(p => sugIds.includes(p.id) && rowIds.includes(p.id)), n: who.length, sug: sugIds.length, rows: rowIds.length, title: await page.textContent('#chart-title'), empty: await page.isVisible('#empty'), head: await page.textContent('#sug .sug-head') };
+  };
+  const liv = await searchShows('Liverpool', 'm');
+  const salah = PLAYERS.find(p => p.n === 'Mohamed Salah');
+  check(liv.all && liv.sug === liv.n && liv.rows === liv.n && liv.n >= 19 && liv.title === 'All ' + liv.n && !liv.empty, 'searching "Liverpool" lists all ' + liv.n + ' players who played there, in the suggestions and in the list (' + liv.sug + ' suggestions, ' + liv.rows + ' rows)');
+  check((await page.$$eval('#sug button[data-id]', els => els.map(e => e.textContent))).some(t => /Mohamed Salah/.test(t) && /Liverpool 2017–2026/.test(t)), 'Salah comes up for "Liverpool", with the years he played there');
+  const bar = await searchShows('Barcelona', 'm');
+  check(bar.all && bar.sug === bar.n && bar.rows === bar.n && bar.n > 25 && bar.title === 'All ' + bar.n && /scroll for more/.test(bar.head || ''), 'searching "Barcelona" lists all ' + bar.n + ' players who played there, not just the top 25');
+  const livBd = await searchShows('Liverpool', 'bd');
+  check(livBd.all && livBd.rows === livBd.n && !livBd.empty, 'a search lists players with no value for the chosen statistic too (' + livBd.rows + ' of ' + livBd.n + ' for Liverpool sorted by Ballon d\'Or)');
+  const livA = await searchShows('Liverpool', 'a');
+  check(livA.all && livA.rows === livA.n, 'a search also lists players with a value of zero for the chosen statistic (' + livA.rows + ' of ' + livA.n + ' for Liverpool sorted by assists)');
+  await page.selectOption('#sort', 'm');
+  await page.click('#qclear');
+  check(await count() === 332 && (await page.textContent('#chart-title')) === 'Top 25' && (await bars()).length === 25, 'clearing the search brings back the top 25');
 
   // every statistic ranks correctly
   const statKeys = await page.$$eval('#sort option', os => os.map(o => o.value));
@@ -205,6 +229,10 @@ const n = PLAYERS.length;
   const league = PLAYERS.find(p => p.sc === 'league' || p.sc === 'box'), noTime = PLAYERS.find(p => !p.yr || p.yr.length < 2);
   const clubTime = PLAYERS.find(p => p.yrk === 'club' && p.yr && p.yr.length > 1);
   check(noData == null, 'every player has match-list data');
+  const streak = PLAYERS.find(p => p.lsd && p.lsd[0] && p.lsd[1]);
+  await open(streak.id);
+  const streakText = await page.$$eval('#m-body .tile', els => (els.find(e => /Scoring streak/.test(e.textContent)) || {}).textContent || '');
+  check(/\d{1,2} [A-Z][a-z]{2} \d{4}–\d{1,2} [A-Z][a-z]{2} \d{4}/.test(streakText) && !/\d{4} – \d/.test(streakText) && /\d{4}–\d{4}/.test(await page.textContent('#m-meta')), 'date ranges use one format everywhere: 2009–2018, also for the scoring streak (' + streakText.replace(/\s+/g, ' ').trim() + ')');
   await open(noTitles.id);
   check(await page.$$eval('#m-body .trophy', e => e.length) === 0 && (await page.textContent('#m-body')).includes('No senior titles'), noTitles.n + ': a card without titles says so');
   await open(thin.id);
@@ -234,6 +262,22 @@ const n = PLAYERS.length;
   const gaps = picks.map((n, i) => { for (let j = i + 1; j < picks.length; j++) if (picks[j] === n) return j - i; return Infinity; });
   check(Math.min(...gaps) > 40 && picks.some(n => !PLAYERS.find(p => p.n === n).cl.join(' ').includes('Uruguay')), 'the random button never repeats a player within 40 picks and ignores the filters (' + new Set(picks).size + ' different players in 60 picks)');
   await page.selectOption('#country', 'all');
+
+  // Previous and Next on a card opened with the random button go to other random players
+  await page.click('#random');
+  const nav = [await page.textContent('#m-name')];
+  for (const b of ['#m-next', '#m-prev', '#m-next', '#m-next', '#m-prev']) { await page.click(b); nav.push(await page.textContent('#m-name')); }
+  check(new Set(nav).size === nav.length && (await page.textContent('#m-next')) === 'Random →' && (await page.textContent('#m-prev')) === '← Random' && !(await page.isDisabled('#m-prev')) && !(await page.isDisabled('#m-next')), 'on a random card Previous and Next go to other random players (' + new Set(nav).size + ' different players in ' + nav.length + ' steps)');
+  await page.keyboard.press('ArrowRight');
+  const afterKey = await page.textContent('#m-name');
+  check(afterKey !== nav[nav.length - 1], 'the arrow keys do the same on a random card');
+  await page.keyboard.press('Escape');
+  const listFirst = (await bars())[0].name;
+  await page.click('#chart .bar-row');
+  const opened = await page.textContent('#m-name');
+  await page.click('#m-next');
+  check(opened === listFirst && (await page.textContent('#m-next')) === 'Next →' && (await page.textContent('#m-name')) === (await bars())[1].name, 'a card opened from the list steps through the list again');
+  await page.keyboard.press('Escape');
 
   // deep link with filters
   await page.goto(url + '#tab=players&pos=G&era=2000&sort=cs');
@@ -273,14 +317,16 @@ const n = PLAYERS.length;
   // ---------------------------------------------------------------- quiz
   await page.goto(url + '#tab=quiz');
   await page.waitForSelector('#quiz-clues li');
+  check(await page.evaluate(() => document.querySelector('.pitch') === null && !document.body.innerText.includes('from 20')), 'the pitch background is gone and no date range is written as "from … to …"');
   check(await page.$$eval('#quiz-clues li', e => e.length) === 3 && await page.$$eval('#quiz-answers button', e => e.length) === 4, 'the quiz shows three clues and four answers');
   check(await page.$$eval('#quiz-clues svg', e => e.length) === 0, 'the quiz never shows a flag among the clues');
-  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '3' && (await page.textContent('#quiz-n')) === '1', 'the quiz starts at 0 of 3 possible points');
+  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '0' && (await page.textContent('#quiz-n')) === '0', 'the quiz starts at 0 of 0 possible points and 0 questions finished');
   check(!(await page.content()).includes('A attacker'), 'the page never says "A attacker"');
   await page.keyboard.press('1');
   check((await page.textContent('#quiz-result')).length > 10, 'answering shows a result');
   for (const k of ['2', '3', '4']) { if (await page.$('#quiz-next')) break; await page.keyboard.press(k); }   // a wrong answer only adds a clue
   check(await page.$('#quiz-next') !== null && (await page.$$eval('#quiz-answers button:disabled', e => e.length)) === 4, 'the question ends once the player is named or the clues run out');
+  check((await page.textContent('#quiz-max')) === '3' && (await page.textContent('#quiz-n')) === '1' && +(await page.textContent('#quiz-score')) <= 3, 'once the first question is finished the score reads out of 3 and the count of questions is 1');
   const nextBtn = await page.evaluate(() => {
     const b = document.querySelector('#quiz-next'), k = b.querySelector('kbd'), r = b.getBoundingClientRect(), t = document.querySelector('#quiz-result .res').getBoundingClientRect();
     const kb = getComputedStyle(k), bb = getComputedStyle(b);
@@ -294,7 +340,7 @@ const n = PLAYERS.length;
   // sixty questions: every clue belongs to the player it is about, only one club is named, and the mix changes
   const KIND = [
     ['era', /^A(n)? (attacker|midfielder|defender|goalkeeper) who played \d{4}–\d{4}\.$/],
-    ['club', /^Played for .+ (from \d{4} to \d{4}|in \d{4})\.$/],
+    ['club', /^Played for .+ (\d{4}–\d{4}|in \d{4})\.$/],
     ['clubcount', /^Played for \d+ different clubs\.$/],
     ['honour', /^(Won( the)? .+|Was named .+|Top scorer of (the )?.+) in \d{4}(\/\d{2})?( with \d+ goals)?\.$/],
     ['year', /^In \d{4}: [\d,]+ (club )?matches and [\d,]+ goals\.$/],
@@ -311,7 +357,7 @@ const n = PLAYERS.length;
   for (let i = 0; i < 60; i++) {
     // answer with the three wrong names first, so that all five clues are on screen
     const shown = await page.$$eval('#quiz-clues li', e => e.map(x => x.textContent));
-    const cm = /^Played for (.+?) (?:from (\d{4}) to (\d{4})|in (\d{4}))\.$/.exec(shown.find(c => /^Played for .+ (from|in) \d{4}/.test(c)) || '');
+    const cm = /^Played for (.+?) (?:(\d{4})–(\d{4})|in (\d{4}))\.$/.exec(shown.find(c => /^Played for .+ (\d{4}–\d{4}|in \d{4})\.$/.test(c)) || '');
     const names = await page.$$eval('#quiz-answers button', e => e.map(x => x.textContent.replace(/^\d\s*/, '').trim()));
     const right = cm ? names.findIndex(nm => { const o = PLAYERS.find(x => x.n === nm); return o && o.sp.some(x => x[0].replace(/^→\s*/, '') === cm[1] && (cm[2] ? x[1] === +cm[2] && x[2] === +cm[3] : x[1] === +cm[4] && x[2] === +cm[4])); }) : -1;
     if (right < 0) { clueErrors.push('no answer matches the club clue in ' + JSON.stringify(shown)); await page.click('#quiz-skip'); await page.keyboard.press('Enter'); continue; }
@@ -332,7 +378,7 @@ const n = PLAYERS.length;
     const ci = ks.indexOf('club'), hi = ks.indexOf('honour');
     if (ci < 0 || ks.indexOf('club', ci + 1) >= 0) clueErrors.push(q.name + ': ' + ks.filter(k => k === 'club').length + ' club clues');
     else {
-      const m = /^Played for (.+?) (from (\d{4}) to (\d{4})|in (\d{4}))\.$/.exec(q.clues[ci]);
+      const m = /^Played for (.+?) ((\d{4})–(\d{4})|in (\d{4}))\.$/.exec(q.clues[ci]);
       const ok = m && p.sp.some(x => x[0].replace(/^→\s*/, '') === m[1] && (m[3] ? x[1] === +m[3] && x[2] === +m[4] : x[1] === +m[5] && x[2] === +m[5]));
       if (!ok) clueErrors.push(q.name + ': club clue "' + q.clues[ci] + '" is not in ' + JSON.stringify(p.sp));
     }
@@ -359,11 +405,11 @@ const n = PLAYERS.length;
     await page.keyboard.press('Enter');
   }
   check(clueErrors.length === 0, 'every clue belongs to the player it is about, and only one club is named' + (clueErrors.length ? ' — ' + clueErrors.slice(0, 4).join(' ; ') : ''));
-  check(scoreOk, 'the score always shows the points earned out of three times the number of questions');
+  check(scoreOk, 'the score always shows the points earned out of three times the number of questions finished');
   check(withHonour >= 0.9 * withPool, 'a trophy and its year are shown whenever the player has one (' + withHonour + ' of ' + withPool + ' questions)');
   check(kinds.size >= 9 && orders.size >= 25, 'the clues vary from question to question (' + kinds.size + ' kinds of clue, ' + orders.size + ' different orders in 60 questions)');
   await page.click('#quiz-reset');
-  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '3' && (await page.textContent('#quiz-n')) === '1', 'Start again resets the score to 0 of 3');
+  check((await page.textContent('#quiz-score')) === '0' && (await page.textContent('#quiz-max')) === '0' && (await page.textContent('#quiz-n')) === '0', 'Start again resets the score to 0 of 0');
 
   // ---------------------------------------------------------------- how it works
   await page.goto(url + '#tab=about');
