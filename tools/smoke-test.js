@@ -440,7 +440,10 @@ const n = PLAYERS.length;
       // a trophy may carry the country in its name (Coupe de France): look at the rest of the clue
       const text = j === hi ? c.replace(/^(?:Won (?:the )?|Was named |Top scorer of (?:the )?)(.+?) in \d{4}/, ' in $2') : c;
       if (clubs.some(cl => new RegExp('\\b' + escRe(cl) + '\\b', 'i').test(text))) clueErrors.push(q.name + ': a second club is named in "' + c + '"');
-      if (new RegExp('\\b' + escRe(p.cn) + '\\b', 'i').test(text)) clueErrors.push(q.name + ': the country is in "' + c + '"');
+      // the country of the national team is not a clue: it would give the answer away — except in a footballer-of-the-year
+      // award that belongs to a country, where the user asked for it to be named
+      const fromAward = j === hi && /^Was named .+'s /.test(c) && new RegExp('\\b' + escRe(p.cn) + '\\b', 'i').test(c) && c.slice(0, c.indexOf("'s ")).endsWith(p.cn);
+      if (!fromAward && new RegExp('\\b' + escRe(p.cn) + '\\b', 'i').test(text)) clueErrors.push(q.name + ': the country is in "' + c + '"');
     });
     if (hi >= 0) {
       const m = / in (\d{4})(?:\/(\d{2}))?(?: with (\d+) goals)?\.$/.exec(q.clues[hi]);

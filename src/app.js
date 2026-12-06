@@ -389,7 +389,7 @@ function openPlayer(id, fromHash, keepNav) {
   if (p.h != null) tiles.push(tile('Hat-tricks', nf(p.h), '3+ goals in a match', s.k === 'h'));
   if (p.ls != null) tiles.push(tile('Scoring streak', p.ls + ' <small>games</small>', p.lsd ? p.lsd[2] + ' goals, ' + niceDate(p.lsd[0]) + '–' + niceDate(p.lsd[1]) : '', s.k === 'ls'));
   if (p.bd != null) tiles.push(tile('Ballon d\'Or', nf(p.bd), p.bd === 1 ? 'award' : 'awards', s.k === 'bd'));
-  if (p.it != null) tiles.push(tile('Individual awards', nf(p.it + p.ts), p.ts ? p.it + ' awards + ' + p.ts + ' top-scorer' : 'not counting the Ballon d\'Or', s.k === 'ind'));
+  if (p.it != null) tiles.push(tile('Individual awards', nf(p.it + p.ts), p.ts ? p.it + ' awards + ' + p.ts + ' top-scorer' : (p.it === 1 ? 'award' : 'awards'), s.k === 'ind'));
   if (p.tt != null) tiles.push(tile('Team trophies', nf(p.tt), 'senior titles', s.k === 'tt'));
   if (p.cs != null) tiles.push(tile('Clean sheets', nf(p.cs), '60+ minutes, no goal conceded', s.k === 'cs'));
   if (p.pen != null) tiles.push(tile('Penalties', nf(p.pen), p.patt ? 'of ' + nf(p.patt) + ' · ' + penAcc(p).toFixed(1) + '% scored' : 'scored', s.k === 'pen' || s.k === 'pacc'));
@@ -414,10 +414,10 @@ function openPlayer(id, fromHash, keepNav) {
 
   let timeHtml = '';
   if (p.yr && p.yr.length > 1) {
-    const maxM = Math.max(...p.yr.map(y => y[1])) || 1;
+    const maxM = Math.max(...p.yr.map(y => y[1])) || 1, maxG = Math.max(...p.yr.map(y => y[2])) || 1;
     timeHtml = '<h3>' + (p.yrk === 'club' ? 'Club matches and goals by season' : 'Matches and goals by year') +
-      ' <span class="h3sub">· the bar is matches, the bright foot is goals' + (p.yrk === 'club' ? '; the national team (' + nf(p.im) + ' matches) is not shown by year' : '') + '</span></h3>' +
-      '<div class="timeline">' + p.yr.map(y => '<div class="col" title="' + y[0] + ': ' + nf(y[1]) + ' matches, ' + nf(y[2]) + ' goals"><i style="height:' + (100 * y[1] / maxM).toFixed(1) + '%"><i class="g" style="height:' + (y[1] ? Math.min(100, 100 * y[2] / y[1]) : 0).toFixed(1) + '%"></i></i></div>').join('') + '</div>' +
+      ' <span class="h3sub">· the left bar of each year is matches, the bright right bar goals' + (p.yrk === 'club' ? '; the national team (' + nf(p.im) + ' matches) is not shown by year' : '') + '</span></h3>' +
+      '<div class="timeline">' + p.yr.map(y => '<div class="col" title="' + y[0] + ': ' + nf(y[1]) + ' matches, ' + nf(y[2]) + ' goals"><i class="m" style="height:' + (100 * y[1] / maxM).toFixed(1) + '%"></i><i class="g" style="height:' + (100 * y[2] / maxG).toFixed(1) + '%"></i></div>').join('') + '</div>' +
       '<div class="axis"><span>' + p.yr[0][0] + '</span><span>' + p.yr[p.yr.length - 1][0] + '</span></div>';
   }
 
@@ -705,7 +705,7 @@ function honourClue(p) {
         if (m && TOP_SCORER_COMP.has(m[1])) scorers.push({ comp: m[1], goals: +m[2], year: decidedYear(m[1], String(r[0])) });
       } else if (!TROPHY_SKIP.test(t[0])) {
         const name = trophyName(t[0]);
-        trophies.push({ name: name, kind: t[2], year: decidedYear(name, String(r[0])) });
+        trophies.push({ name: name, kind: t[2], year: decidedYear(name, String(r[0])), where: r[1] || '' });
       }
     });
   });
@@ -716,7 +716,23 @@ function honourClue(p) {
   if (!trophies.length) return null;
   const x = pick(trophies);
   const named = x.kind === 'ind' && /PLAYER|FOOTBALLER|MVP|BOY/i.test(x.name);
-  return (named ? 'Was named <b>' : 'Won ' + (NO_ARTICLE.test(x.name) ? '' : 'the ') + '<b>') + esc(x.name) + '</b> in <b>' + esc(x.year) + '</b>.';
+  if (!named) return 'Won ' + (NO_ARTICLE.test(x.name) ? '' : 'the ') + '<b>' + esc(x.name) + '</b> in <b>' + esc(x.year) + '</b>.';
+  // a footballer-of-the-year award often belongs to a country (Norway's, Croatia's): name the country, so the clue
+  // does not promise a club's or a league's award
+  const country = awardCountry(x.where);
+  return 'Was named' + (country ? " <b>" + esc(country) + "'s " + esc(x.name) + '</b>' : ' <b>' + esc(x.name) + '</b>') + ' in <b>' + esc(x.year) + '</b>.';
+}
+
+// the country an award belongs to, when the award's row names one (the place is a country, not a club or a competition);
+// Transfermarkt writes the country as its own name (Norway, Croatia) or in FIFA style (Korea Republic)
+const TM_COUNTRY_NAMES = { 'Korea Republic': 'South Korea', 'Korea DPR': 'North Korea', 'IR Iran': 'Iran', 'Congo DR': 'DR Congo',
+  'USA': 'United States', 'Czechia': 'Czech Republic', 'Côte d\'Ivoire': 'Ivory Coast' };
+const COUNTRY_WORDS = new Set([...PLAYERS.map(p => p.cn), ...PLAYERS.map(p => (p.ns || [])[0] || '').flatMap(s => String(s).split('/')), ...Object.keys(TM_COUNTRY_NAMES)].filter(Boolean));
+function awardCountry(place) {
+  const name = String(place || '').replace(/\s+[-–].*$/, '').trim();
+  if (!name) return null;
+  if (TM_COUNTRY_NAMES[name]) return TM_COUNTRY_NAMES[name];
+  return COUNTRY_WORDS.has(name) ? name : null;
 }
 
 // one club and the years there, never the whole list

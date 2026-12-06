@@ -147,7 +147,7 @@ module.exports = [
 
   // ---- the most capped players of every country in the FIFA top 60 (ranking of 18 November 2026): the 20 with the most caps, and everyone tied with the 20th ----
   // Spain (6 added)
-  ['Andoni Zubizarreta'], ['Raúl González'], ['Álvaro Morata'], ['José Antonio Camacho'], ['Santi Cazorla'], ['Rafael Gordillo'],
+  ['Andoni Zubizarreta'], ['Álvaro Morata'], ['José Antonio Camacho'], ['Santi Cazorla'], ['Rafael Gordillo'],
   // Argentina (6 added)
   ['Nicolás Otamendi'], ['Roberto Ayala'], ['Oscar Ruggeri'], ['Sergio Romero'], ['Ariel Ortega'], ['Juan Pablo Sorín'],
   // France (7 added)
@@ -206,7 +206,7 @@ module.exports = [
   ['Simon Kjær'], ['Dennis Rommedahl'], ['Kasper Schmeichel'], ['Thomas Helveg'], ['Martin Jørgensen'], ['Morten Olsen'], ['Thomas Sørensen'], ['Christian Poulsen'], ['John Sivebæk'],
   ['Jan Heintze'], ['Yussuf Poulsen'], ['Lars Olsen'], ['Brian Laudrup'], ['Lars Jacobsen'], ['Nicklas Bendtner'], ['Thomas Delaney'], ['William Kvist'],
   // Austria (17 added)
-  ['Andi Herzog'], ['Marcel Sabitzer'], ['Aleksandar Dragović'], ['Gerhard Hanappi'], ['Karl Koller (footballer)'], ['Bruno Pezzey'], ['Friedrich Koncilia'], ['Julian Baumgartlinger'],
+  ['Marcel Sabitzer'], ['Aleksandar Dragović'], ['Gerhard Hanappi'], ['Karl Koller (footballer)'], ['Bruno Pezzey'], ['Friedrich Koncilia'], ['Julian Baumgartlinger'],
   ['Herbert Prohaska'], ['Michael Gregoritsch'], ['Christian Fuchs'], ['Sebastian Prödl'], ['Marc Janko'], ['Andreas Ivanschitz'], ['Hans Krankl'], ['Heribert Weber'], ['Martin Harnik'],
   // Iran (16 added)
   ['Ehsan Hajsafi'], ['Javad Nekounam'], ['Jalal Hosseini'], ['Karim Ansarifard'], ['Alireza Jahanbakhsh'], ['Andranik Teymourian'], ['Alireza Beiranvand'], ['Saeid Ezatolahi'],
@@ -252,7 +252,7 @@ module.exports = [
   ['Niclas Alexandersson'], ['Patrik Andersson'], ['Mikael Lustig'], ['Orvar Bergmark'], ['Emil Forsberg'], ['Marcus Berg'], ['Andreas Granqvist'], ['Teddy Lučić'], ['Victor Lindelöf'],
   ['Johan Elmander'],
   // Russia (17 added)
-  ['Sergei Ignashevich'], ['Viktor Onopko'], ['Yuri Zhirkov'], ['Vasili Berezutski'], ['Aleksandr Anyukov'], ['Valery Karpin'], ['Vladimir Beschastnykh'], ['Alan Dzagoev'],
+  ['Sergei Ignashevich'], ['Viktor Onopko'], ['Yuri Zhirkov'], ['Vasili Berezutski'], ['Aleksandr Anyukov'], ['Vladimir Beschastnykh'], ['Alan Dzagoev'],
   ['Aleksei Berezutski'], ['Aleksei Miranchuk'], ['Denis Glushakov'], ['Igor Semshov'], ['Artem Dzyuba'], ['Roman Shirokov'], ['Alexey Smertin'], ['Dmitri Alenichev'], ['Yuriy Nikiforov'],
   // Ukraine (20 added)
   ['Anatoliy Tymoshchuk'], ['Andriy Yarmolenko'], ['Andriy Pyatov'], ['Ruslan Rotan'], ['Oleh Husiev'], ['Oleksandr Shovkovskyi'], ['Mykola Matviyenko'], ['Taras Stepanenko'],
