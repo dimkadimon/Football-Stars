@@ -513,6 +513,8 @@ function setupModal() {
 }
 
 /* ------------------------------------------------------------------ compare */
+// the comparison colours: green for the player who leads the pair, red for the one behind — the same two colours
+// on every row, in the radar, the header and the bars, whatever the two players' positions are
 const CMP_A = '#c6f432', CMP_B = '#ff8a5b';
 
 function radar(a, b) {
@@ -561,14 +563,15 @@ function renderCompare() {
   let wa = 0, wb = 0;
   const rows = STATS.map(s => ({ s, va: s.get(a), vb: s.get(b) })).filter(r => r.va != null || r.vb != null);
   rows.forEach(r => { if (r.va != null && r.vb != null && r.va !== r.vb) { if (r.va > r.vb) wa++; else wb++; } });
-  const side = (p, cls) => '<div class="cmp-side ' + cls + '"><span class="avatar lg" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span><div><h3><button type="button" class="linkish name" data-id="' + p.id + '" style="font-size:inherit;color:inherit;text-decoration:none">' + esc(p.n) + '</button></h3>' +
+  const side = (p, cls, color) => '<div class="cmp-side ' + cls + '"><span class="avatar lg" style="--c:' + color + '">' + esc(initials(p.n)) + '</span><div><h3 style="color:' + color + '"><button type="button" class="linkish name" data-id="' + p.id + '">' + esc(p.n) + '</button></h3>' +
     '<div class="sub">' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</div></div></div>';
+  const names = '<div class="cmp-names"><span style="color:' + CMP_A + '">' + esc(a.n) + '</span><span class="mid">vs</span><span style="color:' + CMP_B + '">' + esc(b.n) + '</span></div>';
   const verdict = wa === wb
     ? 'Evenly matched: each leads in <b>' + wa + '</b> statistics.'
     : '<b>' + wa + ' – ' + wb + '</b> · ' + esc(wa > wb ? a.n : b.n) + ' leads in ' + Math.max(wa, wb) + ' of ' + (wa + wb) + ' statistics.';
   $('#cmp').innerHTML =
-    '<div class="card"><div class="cmp-head">' + side(a, 'a') + '<div class="vs">vs</div>' + side(b, 'b') + '</div>' +
-    '<div class="verdict">' + verdict + '</div>' + radar(a, b) +
+    '<div class="card"><div class="cmp-head">' + side(a, 'a', CMP_A) + '<div class="vs">vs</div>' + side(b, 'b', CMP_B) + '</div>' +
+    '<div class="verdict">' + verdict + '</div>' + radar(a, b) + names +
     '<div class="cmp-grid">' + rows.map(r => {
       const max = Math.max(r.va || 0, r.vb || 0) || 1;
       const ca = r.va == null ? '' : (r.vb == null || r.va > r.vb ? ' win' : (r.va < r.vb ? ' lose' : ''));
@@ -590,7 +593,8 @@ function setupCompare() {
       const list = (q ? PLAYERS.filter(p => searchKey(p).includes(q)).sort(byRelevance(q)) : PLAYERS.slice().sort((x, y) => y.m - x.m).slice(0, 8))
         .filter(p => !cur || p.id !== cur.id || q);
       active = -1;
-      sug.innerHTML = list.map(p => '<button type="button" role="option" data-id="' + p.id + '"><span class="avatar" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span><span><b>' + esc(p.n) + '</b><br><small>' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</small></span></button>').join('');
+      const tone = slot === 0 ? CMP_A : CMP_B;
+      sug.innerHTML = list.map(p => '<button type="button" role="option" data-id="' + p.id + '"><span class="avatar" style="--c:' + tone + '">' + esc(initials(p.n)) + '</span><span><b>' + esc(p.n) + '</b><br><small>' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</small></span></button>').join('');
       sug.hidden = !list.length;
     };
     const choose = id => { state.cmp[slot] = id; sug.hidden = true; renderCompare(); writeHash(); };

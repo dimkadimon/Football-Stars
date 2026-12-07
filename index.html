@@ -118,7 +118,7 @@ select { background: var(--card); border: 1px solid var(--line2); border-radius:
 .count { color: var(--muted); font-size: 13px; }
 .count b { color: var(--text); }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 650; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
-.linkish.name { text-align: inherit; }
+.linkish.name { text-align: inherit; font-size: inherit; font-weight: inherit; color: inherit; text-decoration: none; }
 .suggest {
   position: absolute; z-index: 25; left: 0; right: 0; top: calc(100% + 6px); background: var(--bg2); border: 1px solid var(--line2);
   border-radius: 12px; box-shadow: var(--shadow); padding: 5px; max-height: min(60vh, 520px); overflow: auto;
@@ -227,8 +227,12 @@ button.trophy:hover { border-color: var(--accent2); }
 .cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-bottom: 14px; }
 .cmp-side { display: flex; gap: 12px; align-items: center; }
 .cmp-side.b { flex-direction: row-reverse; text-align: right; }
-.cmp-side h3 { margin: 0; font-size: 20px; font-weight: 850; }
+#cmp .cmp-side h3 { margin: 0; font-size: 28px; font-weight: 850; letter-spacing: -.4px; line-height: 1.12; }
 .cmp-side .sub { color: var(--muted); font-size: 13px; }
+.cmp-names { display: grid; grid-template-columns: 1fr 150px 1fr; gap: 12px; align-items: baseline; margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cmp-names span { font-size: 26px; font-weight: 850; letter-spacing: -.4px; line-height: 1.15; }
+.cmp-names span:first-child { text-align: right; }
+.cmp-names .mid { font-size: 12px; text-align: center; color: var(--muted); font-weight: 850; text-transform: uppercase; letter-spacing: 1px; }
 .cmp-grid { display: grid; grid-template-columns: 1fr 150px 1fr; gap: 6px 12px; align-items: center; }
 .cmp-grid .mid { text-align: center; color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
 .cmp-grid .val { font-size: 20px; font-weight: 850; font-variant-numeric: tabular-nums; }
@@ -271,7 +275,7 @@ button.trophy:hover { border-color: var(--accent2); }
 .about { padding: 26px 0 50px; max-width: 900px; }
 .about h1 { font-size: clamp(26px, 4vw, 38px); margin: 0 0 6px; letter-spacing: -.6px; }
 .about h2 { margin: 30px 0 8px; font-size: 20px; }
-.about h3 { margin: 18px 0 6px; font-size: 15px; }
+.about > h3 { margin: 18px 0 6px; font-size: 15px; }
 .about p, .about li { color: #d3e2d8; }
 .about ul { padding-left: 20px; }
 .about li { margin: 6px 0; }
@@ -319,6 +323,9 @@ button.trophy:hover { border-color: var(--accent2); }
   .compare-pick .vs { text-align: center; }
   .cmp-side.b { flex-direction: row; text-align: left; }
   .cmp-grid { grid-template-columns: 1fr 92px 1fr; }
+  .cmp-names { grid-template-columns: 1fr 92px 1fr; gap: 6px; }
+  .cmp-names span { font-size: 18px; }
+  #cmp .cmp-side h3 { font-size: 21px; }
   .about table, .about thead, .about tbody, .about tr, .about th, .about td { display: block; }
   .about thead { display: none; }
   .about tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
@@ -1294,6 +1301,8 @@ function setupModal() {
 }
 
 /* ------------------------------------------------------------------ compare */
+// the comparison colours: green for the player who leads the pair, red for the one behind — the same two colours
+// on every row, in the radar, the header and the bars, whatever the two players' positions are
 const CMP_A = '#c6f432', CMP_B = '#ff8a5b';
 
 function radar(a, b) {
@@ -1342,14 +1351,15 @@ function renderCompare() {
   let wa = 0, wb = 0;
   const rows = STATS.map(s => ({ s, va: s.get(a), vb: s.get(b) })).filter(r => r.va != null || r.vb != null);
   rows.forEach(r => { if (r.va != null && r.vb != null && r.va !== r.vb) { if (r.va > r.vb) wa++; else wb++; } });
-  const side = (p, cls) => '<div class="cmp-side ' + cls + '"><span class="avatar lg" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span><div><h3><button type="button" class="linkish name" data-id="' + p.id + '" style="font-size:inherit;color:inherit;text-decoration:none">' + esc(p.n) + '</button></h3>' +
+  const side = (p, cls, color) => '<div class="cmp-side ' + cls + '"><span class="avatar lg" style="--c:' + color + '">' + esc(initials(p.n)) + '</span><div><h3 style="color:' + color + '"><button type="button" class="linkish name" data-id="' + p.id + '">' + esc(p.n) + '</button></h3>' +
     '<div class="sub">' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</div></div></div>';
+  const names = '<div class="cmp-names"><span style="color:' + CMP_A + '">' + esc(a.n) + '</span><span class="mid">vs</span><span style="color:' + CMP_B + '">' + esc(b.n) + '</span></div>';
   const verdict = wa === wb
     ? 'Evenly matched: each leads in <b>' + wa + '</b> statistics.'
     : '<b>' + wa + ' – ' + wb + '</b> · ' + esc(wa > wb ? a.n : b.n) + ' leads in ' + Math.max(wa, wb) + ' of ' + (wa + wb) + ' statistics.';
   $('#cmp').innerHTML =
-    '<div class="card"><div class="cmp-head">' + side(a, 'a') + '<div class="vs">vs</div>' + side(b, 'b') + '</div>' +
-    '<div class="verdict">' + verdict + '</div>' + radar(a, b) +
+    '<div class="card"><div class="cmp-head">' + side(a, 'a', CMP_A) + '<div class="vs">vs</div>' + side(b, 'b', CMP_B) + '</div>' +
+    '<div class="verdict">' + verdict + '</div>' + radar(a, b) + names +
     '<div class="cmp-grid">' + rows.map(r => {
       const max = Math.max(r.va || 0, r.vb || 0) || 1;
       const ca = r.va == null ? '' : (r.vb == null || r.va > r.vb ? ' win' : (r.va < r.vb ? ' lose' : ''));
@@ -1371,7 +1381,8 @@ function setupCompare() {
       const list = (q ? PLAYERS.filter(p => searchKey(p).includes(q)).sort(byRelevance(q)) : PLAYERS.slice().sort((x, y) => y.m - x.m).slice(0, 8))
         .filter(p => !cur || p.id !== cur.id || q);
       active = -1;
-      sug.innerHTML = list.map(p => '<button type="button" role="option" data-id="' + p.id + '"><span class="avatar" style="--c:' + POS[p.p].color + '">' + esc(initials(p.n)) + '</span><span><b>' + esc(p.n) + '</b><br><small>' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</small></span></button>').join('');
+      const tone = slot === 0 ? CMP_A : CMP_B;
+      sug.innerHTML = list.map(p => '<button type="button" role="option" data-id="' + p.id + '"><span class="avatar" style="--c:' + tone + '">' + esc(initials(p.n)) + '</span><span><b>' + esc(p.n) + '</b><br><small>' + flagName(p) + ' · ' + POS[p.p].one + ' · ' + p.y[0] + '–' + p.y[1] + '</small></span></button>').join('');
       sug.hidden = !list.length;
     };
     const choose = id => { state.cmp[slot] = id; sug.hidden = true; renderCompare(); writeHash(); };
