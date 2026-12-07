@@ -574,8 +574,8 @@ function renderCompare() {
     '<div class="verdict">' + verdict + '</div>' + radar(a, b) + names +
     '<div class="cmp-grid">' + rows.map(r => {
       const max = Math.max(r.va || 0, r.vb || 0) || 1;
-      const ca = r.va == null ? '' : (r.vb == null || r.va > r.vb ? ' win' : (r.va < r.vb ? ' lose' : ''));
-      const cb = r.vb == null ? '' : (r.va == null || r.vb > r.va ? ' win' : (r.vb < r.va ? ' lose' : ''));
+      const ca = r.va == null ? '' : (r.vb == null || r.va > r.vb ? ' win wa' : (r.va < r.vb ? ' lose' : ''));
+      const cb = r.vb == null ? '' : (r.va == null || r.vb > r.va ? ' win wb' : (r.vb < r.va ? ' lose' : ''));
       return '<div class="rowline"><div class="val a' + ca + '">' + fmtStat(r.s, r.va) + '</div><div class="mid">' + esc(r.s.long) + '</div><div class="val' + cb + '">' + fmtStat(r.s, r.vb) + '</div></div>' +
         '<div class="rowline"><div class="bar a"><i style="width:' + (r.va == null ? 0 : 100 * r.va / max).toFixed(1) + '%;background:' + CMP_A + '"></i></div><div></div><div class="bar"><i style="width:' + (r.vb == null ? 0 : 100 * r.vb / max).toFixed(1) + '%;background:' + CMP_B + '"></i></div></div>';
     }).join('') + '</div>' +

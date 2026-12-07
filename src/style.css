@@ -227,6 +227,8 @@ button.trophy:hover { border-color: var(--accent2); }
 .cmp-grid .val { font-size: 20px; font-weight: 850; font-variant-numeric: tabular-nums; }
 .cmp-grid .val.a { text-align: right; }
 .cmp-grid .val.win { color: var(--accent); }
+.cmp-grid .val.wa { color: #c6f432; }
+.cmp-grid .val.wb { color: #ff8a5b; }
 .cmp-grid .val.lose { color: var(--muted); }
 .cmp-grid .bar { height: 8px; background: rgba(255, 255, 255, .06); border-radius: 999px; overflow: hidden; }
 .cmp-grid .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
