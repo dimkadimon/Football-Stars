@@ -1,0 +1,117 @@
+name: Monthly refresh
+
+# Re-downloads the Wikipedia/Wikidata sources, rebuilds the player data and
+# the site, regenerates the links into Football Teams, runs the smoke test,
+# and commits/pushes only if something changed. Runs on the 2nd of each month
+# (03:00 UTC), after Football Teams has refreshed on the 1st.
+#
+# Transfermarkt match logs/titles/market values are the fragile part (the
+# runners are sometimes blocked), so on scheduled runs the previously cached
+# Transfermarkt data is reused. To fetch it fresh, run this workflow manually
+# with "Refresh Transfermarkt data" ticked; if that fails, the previous data
+# is restored and the Wikipedia refresh still goes ahead.
+
+'on':
+  schedule:
+    - cron: '0 3 2 * *'
+  workflow_dispatch:
+    inputs:
+      refresh_transfermarkt:
+        description: 'Fetch fresh Transfermarkt match logs, titles and market values (very slow; runners are sometimes blocked)'
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: dimkadimon/football-teams
+          path: ../football-teams
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Restore cached Transfermarkt data
+        uses: actions/cache/restore@v4
+        with:
+          path: data/src/tm
+          key: stars-tm-${{ github.run_id }}
+          restore-keys: |
+            stars-tm-
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@^1.65.2
+          npx playwright install --with-deps chromium
+
+      - name: Fetch Wikipedia and Wikidata
+        run: node tools/fetch-players.js data/src wiki
+
+      - name: Refresh Transfermarkt data
+        id: tmfetch
+        if: ${{ inputs.refresh_transfermarkt }}
+        continue-on-error: true
+        run: |
+          if [ -d data/src/tm ]; then mv data/src/tm data/src/tm-backup; fi
+          node tools/fetch-players.js data/src tm
+
+      - name: Restore previous Transfermarkt data if the refresh failed
+        if: ${{ !cancelled() && inputs.refresh_transfermarkt && steps.tmfetch.outcome == 'failure' }}
+        run: |
+          if [ -d data/src/tm-backup ]; then
+            echo "Transfermarkt refresh failed - restoring the previous data."
+            rm -rf data/src/tm
+            mv data/src/tm-backup data/src/tm
+          fi
+
+      - name: Count Transfermarkt player files (for cache)
+        id: tmcount
+        if: ${{ !cancelled() }}
+        run: |
+          COUNT=$(find data/src/tm -name '*.json' 2>/dev/null | wc -l)
+          echo "Transfermarkt player files available: $COUNT"
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+
+      - name: Save Transfermarkt data to cache
+        if: ${{ !cancelled() && steps.tmcount.outputs.count >= 1000 }}
+        uses: actions/cache/save@v4
+        with:
+          path: data/src/tm
+          key: stars-tm-${{ github.run_id }}
+
+      - name: Build player data
+        run: node tools/build-players.js data/src
+
+      - name: Regenerate links into Football Teams
+        run: node tools/gen-teamlinks.js
+
+      - name: Build site
+        run: node tools/build.js
+
+      - name: Smoke test
+        run: npm test
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html src/data/players.js src/data/teamlinks.js
+          if git diff --cached --quiet; then
+            echo "No changes this month."
+          else
+            git commit -m "Monthly data refresh ($(date -u +%Y-%m))"
+            git push
+          fi

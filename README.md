@@ -61,6 +61,10 @@ tools/countries.js      country names to FIFA codes
 tools/build.js          inlines everything into index.html
 tools/smoke-test.js     the browser test
 ```
+## Automatic monthly updates
+
+A GitHub Actions workflow (`.github/workflows/monthly-refresh.yml`) re-downloads the Wikipedia and Wikidata sources on the 2nd of each month, rebuilds the data and the page, regenerates the links into Football Teams, runs the smoke test, and commits only if something changed. Transfermarkt match logs, titles and market values are reused from cache on scheduled runs; tick "Refresh Transfermarkt data" when running the workflow manually to fetch them fresh (if that fails, the previous data is restored).
+
 
 ## Licence
 
