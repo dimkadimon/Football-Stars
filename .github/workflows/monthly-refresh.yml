@@ -33,12 +33,17 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: football-stats
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: football-stats
       - uses: actions/checkout@v4
         with:
           repository: dimkadimon/football-teams
-          path: ../football-teams
+          path: football-teams
 
       - uses: actions/setup-node@v4
         with:
@@ -47,7 +52,7 @@ jobs:
       - name: Restore cached Transfermarkt data
         uses: actions/cache/restore@v4
         with:
-          path: data/src/tm
+          path: football-stats/data/src/tm
           key: stars-tm-${{ github.run_id }}
           restore-keys: |
             stars-tm-
@@ -89,7 +94,7 @@ jobs:
         if: ${{ !cancelled() && steps.tmcount.outputs.count >= 1000 }}
         uses: actions/cache/save@v4
         with:
-          path: data/src/tm
+          path: football-stats/data/src/tm
           key: stars-tm-${{ github.run_id }}
 
       - name: Build player data
