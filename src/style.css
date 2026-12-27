@@ -59,7 +59,7 @@ main { flex: 1 0 auto; }
   border: 1px solid transparent;
 }
 .tabs a:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
-.sisters { display: flex; gap: 4px; align-items: center; border-left: 1px solid rgba(255, 255, 255, .12); padding-left: 14px; }
+.sisters { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .sisters a { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; padding: 7px 10px; border-radius: 8px; }
 .sisters a:hover { color: var(--accent); background: rgba(255, 255, 255, .05); }
 .tabs a.on { color: #0b1a10; background: var(--accent); }

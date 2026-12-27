@@ -41,6 +41,7 @@ const TEAMLINK = window.TEAMLINK || { byClub: {}, byMen: {}, byMenCc: {} };
 const TEAMS_URL = 'https://dimkadimon.github.io/football-teams/#team=';
 const tlink = (name, id) => id != null ? '<a class="tlink" href="' + TEAMS_URL + id + '" target="_blank" rel="noopener" title="View on Football Teams">' + esc(name) + '</a>' : esc(name);
 const clubTeamLink = name => tlink(name, TEAMLINK.byClub[key(name)]);
+const trophyTeam = name => TEAMLINK.byClub[key(name)] != null ? clubTeamLink(name) : tlink(name, TEAMLINK.byMen[key(name)]);
 const countryTeamLink = p => {
   const id = TEAMLINK.byMenCc[p.c] ?? TEAMLINK.byMen[key(p.cn)];
   return id != null ? '<a class="tlink" href="' + TEAMS_URL + id + '" target="_blank" rel="noopener" title="View on Football Teams">' + flag(p.c) + ' ' + esc(p.cn) + '</a>' : flagName(p);
@@ -444,7 +445,7 @@ function openPlayer(id, fromHash, keepNav) {
           const head = '<b>' + t[1] + '×</b><span>' + esc(pretty(t[0])) + '</span>';
           if (!t[3] || !t[3].length) return '<div class="trow"><div class="trophy">' + head + '</div></div>';
           return '<div class="trow"><button type="button" class="trophy" aria-expanded="false">' + head + '<i class="chev">▾</i></button><div class="tyears" hidden>' +
-            t[3].map(y => '<span>' + esc(y[0]) + (y[1] ? ' <small>' + esc(y[1]) + '</small>' : '') + '</span>').join('') + '</div></div>';
+            t[3].map(y => '<span>' + esc(y[0]) + (y[1] ? ' <small>' + trophyTeam(y[1]) + '</small>' : '') + '</span>').join('') + '</div></div>';
         }).join('') + '</div>';
     }).join('');
   } else if (hasData(p)) trophyHtml = '<h3>Trophy cabinet</h3><p class="count">No senior titles are listed for this player.</p>';
